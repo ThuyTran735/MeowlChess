@@ -3,12 +3,13 @@ import { StockfishEngine } from './engine.js';
 import { recognizeOpening, OPENING_DATA_VERSION } from './openings.js';
 import { ACCURACY_VERSION, moveAccuracy, gameAccuracy } from './accuracy.js';
 import { highlightCandidate, classifyHighlight } from './move-highlights.js';
+import { classifyTricky } from './tricky.js';
 
 export const REVIEW_SCHEMA_VERSION = 2;
 export const ANALYSIS_VERSION = `meowlchess-analysis-4-${OPENING_DATA_VERSION.slice(0, 12)}`;
 
 const RESULTS = new Set(['1-0', '0-1', '1/2-1/2']);
-export const MOVE_LABELS = ['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder'];
+export const MOVE_LABELS = ['Brilliant', 'Great', 'Tricky', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder'];
 const abortCheck = (signal) => { if (signal?.aborted) throw new DOMException('Review cancelled.', 'AbortError'); };
 
 export function parseGame(pgn) {
@@ -26,6 +27,13 @@ export function parseGame(pgn) {
   return { headers, moves, positions: [moves[0].before, ...moves.map(move => move.after)] };
 }
 
+export function recordedPlayerRating(headers, color) {
+  const value = headers?.[color === 'w' ? 'WhiteElo' : 'BlackElo'];
+  if (typeof value !== 'string' || !/^\d{1,4}$/.test(value.trim())) return null;
+  const rating = Number(value);
+  return rating >= 100 && rating <= 4000 ? rating : null;
+}
+
 export function expectedScore(evaluation, color = 'w') {
   const sign = color === 'w' ? 1 : -1;
   if (evaluation.mate !== null && evaluation.mate !== undefined) {
@@ -39,7 +47,16 @@ export function isSoundSacrifice(move, before, after) {
   return classifyHighlight(move, before, after) === 'Brilliant';
 }
 
-export function classifyMove(before, after, color, isBest, { move, previousEvaluation, previousMove } = {}) {
+function withTactic(verdict, move, before, after, { previousMove, rating, inOpening }) {
+  const baseLabel = verdict.label;
+  // A Good theoretical move will become an unscored Book move. Preserve that
+  // decision before assigning a tactical label so accuracy never changes.
+  if (!move || (baseLabel !== 'Good' && baseLabel !== 'Inaccuracy') || (inOpening && baseLabel === 'Good')) return verdict;
+  const tricky = classifyTricky(move, before, after, { baseLabel, previousMove, rating });
+  return tricky ? { ...verdict, label: 'Tricky', baseLabel, tricky } : verdict;
+}
+
+export function classifyMove(before, after, color, isBest, { move, previousEvaluation, previousMove, rating, inOpening } = {}) {
   const probabilityLoss = Math.max(0, expectedScore(before, color) - expectedScore(after, color));
   const loss = Math.max(0, Math.round((before.cp - after.cp) * (color === 'w' ? 1 : -1)));
   let label = isBest ? 'Best' : probabilityLoss < 0.01 ? 'Excellent' : probabilityLoss < 0.04 ? 'Good' : probabilityLoss < 0.08 ? 'Inaccuracy' : probabilityLoss < 0.2 ? 'Mistake' : 'Blunder';
@@ -47,7 +64,8 @@ export function classifyMove(before, after, color, isBest, { move, previousEvalu
     const highlight = classifyHighlight(move, before, after, { previousEvaluation, previousMove });
     label = highlight || label;
   }
-  return { label, loss, probabilityLoss, accuracy: isBest ? 100 : moveAccuracy(probabilityLoss) };
+  const verdict = { label, loss, probabilityLoss, accuracy: isBest ? 100 : moveAccuracy(probabilityLoss) };
+  return withTactic(verdict, move, before, after, { previousMove, rating, inOpening });
 }
 
 function sanFor(fen, uci) {
@@ -60,6 +78,12 @@ function explain(move, verdict, bestSan, after) {
   if (verdict.label === 'Book') return `${move.san} follows a known line in the local opening reference. Book moves are excluded from study scores.`;
   if (verdict.label === 'Brilliant') return `${move.san} offers a piece while keeping enough compensation in the engine line. This is a MeowlChess estimate.`;
   if (verdict.label === 'Great') return `${move.san} finds a critical choice or takes advantage of a tactical opportunity confirmed by the engine. This is a MeowlChess estimate.`;
+  if (verdict.label === 'Tricky') {
+    const { kind, targets, threatSan, replySan } = verdict.tricky;
+    const idea = kind === 'fork' ? `forks the pieces on ${targets.join(' and ')}`
+      : kind === 'mate-threat' ? `threatens checkmate with ${threatSan}` : `offers material on ${targets[0]}`;
+    return `${move.san} ${idea}. The engine suggests ${replySan} in reply. Its score stays in the ${verdict.baseLabel} range.`;
+  }
   if (move.san.endsWith('#')) return `${move.san} delivers checkmate.`;
   if (verdict.label === 'Best') return `${move.san} matches the engine's preferred move at this search time.`;
   if (['Excellent', 'Good'].includes(verdict.label)) return `${move.san} keeps the position close to the engine's evaluation. ${bestSan ? `The engine preferred ${bestSan}.` : ''}`.trim();
@@ -67,6 +91,36 @@ function explain(move, verdict, bestSan, after) {
     return `${move.san} leaves a forced mate for your opponent at this search depth.${bestSan ? ` Compare it with ${bestSan}.` : ''}`;
   }
   return `${move.san} reduces your estimated winning chances by ${Math.round(verdict.probabilityLoss * 100)} percentage points.${bestSan ? ` Consider ${bestSan} instead.` : ''}`;
+}
+
+function tacticContext(game, index, opening) {
+  const move = game.moves[index];
+  return {
+    previousMove: game.moves[index - 1],
+    rating: recordedPlayerRating(game.headers, move.color),
+    inOpening: index < (opening?.lastBookPly || 0),
+  };
+}
+
+// Use the saved engine lines on the detached result returned to the viewer.
+// No extra search, stored-record rewrite, or second scoring of the same move.
+export function addSavedTrickyLabels(result) {
+  if (result.analysis?.version !== ANALYSIS_VERSION || ['w', 'b'].some(color => Object.hasOwn(result.summary[color].counts, 'Tricky'))) return;
+  const { game, positions, moves, summary, opening } = result;
+  summary.w.counts.Tricky = summary.b.counts.Tricky = 0;
+  for (const [index, move] of moves.entries()) {
+    if (!['Good', 'Inaccuracy'].includes(move.label)) continue;
+    const loss = expectedScore(positions[index], move.color) - expectedScore(positions[index + 1], move.color);
+    if (loss < .01 || loss >= .08 || Math.abs(loss - move.probabilityLoss) > 1e-8
+      || (loss < .04 ? 'Good' : 'Inaccuracy') !== move.label) continue;
+    const verdict = withTactic(move, game.moves[index], positions[index], positions[index + 1], tacticContext(game, index, opening));
+    if (verdict.label !== 'Tricky') continue;
+    verdict.explanation = explain(move, verdict, move.bestSan, positions[index + 1]);
+    const { counts } = summary[move.color];
+    counts[move.label]--;
+    counts.Tricky++;
+    moves[index] = verdict;
+  }
 }
 
 export async function analyzeGame(pgn, { moveTimeMs = 150, multiPV = 1, smartAnalysis = false, highlightAnalysis = true, recognizeOpenings = true, onProgress = () => {}, signal, engineFactory = () => new StockfishEngine() } = {}) {
@@ -182,7 +236,9 @@ export async function analyzeGame(pgn, { moveTimeMs = 150, multiPV = 1, smartAna
   const moves = game.moves.map((move, i) => {
     const uci = `${move.from}${move.to}${move.promotion || ''}`;
     const bestSan = sanFor(move.before, positions[i].bestMove);
-    const verdict = classifyMove(positions[i], positions[i + 1], move.color, positions[i].bestMove === uci, { move, previousEvaluation: positions[i - 1], previousMove: game.moves[i - 1] });
+    const verdict = classifyMove(positions[i], positions[i + 1], move.color, positions[i].bestMove === uci, {
+      move, previousEvaluation: positions[i - 1], ...tacticContext(game, i, opening),
+    });
     // Opening names also cover traps and unsound lines. Preserve tactical errors,
     // special engine classifications, and mate rather than endorsing every name.
     const isBook = i < (opening?.lastBookPly || 0) && !move.san.endsWith('#') && ['Best', 'Excellent', 'Good'].includes(verdict.label);

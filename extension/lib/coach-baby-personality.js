@@ -4,7 +4,7 @@ export const BABY_COACH = {
   id: 'baby', name: 'Baby Meowl',
   description: 'Small wings, big curiosity. Let’s learn one tiny idea at a time.',
   traits: ['Bouncy', 'Curious'],
-  suggestions: ['Explain this position', 'Show Brilliant and Great moves', 'What should I practice?', 'Summarize this game'],
+  suggestions: ['Explain this position', 'Show Brilliant, Great and Tricky moves', 'What should I practice?', 'Summarize this game'],
 };
 
 export const BABY_VOICE = {
@@ -31,6 +31,7 @@ export const BABY_VOICE = {
     capture: 'Before we collect the piece, peek at the legal recaptures. What can be taken back?',
     castle: 'The king and rook have new places to sit. What changed around the king?',
     book: 'A familiar opening path! Find one useful job this move does before learning its name.',
+    tricky: 'Can we find one way out? I’ll put my guessing paw down first.',
     sacrifice: 'That offer makes me curious. Follow the saved line to see what happens to the material.',
     alternative: 'Try the other idea one move at a time. Which reply makes the difference?',
     missing: 'We need a deeper look with a legal continuation. I’ll save my guess until then.',
@@ -55,6 +56,7 @@ export const BABY_VOICE = {
       'A shiny moment in the saved review.', 'This material offer has my full attention.',
       'A Brilliant joins our little collection of ideas.',
     ],
+    Tricky: ['Eep, there’s a trick!', 'Little paws, wait a second!', 'Ooh, that was sneaky.', 'I almost missed that!', 'Can we peek under this move?'],
     Great: [
       'A Great find in the review!', 'This important move gets a happy little hop.',
       'Something worth noticing happened here.', 'A standout choice to look at together.',

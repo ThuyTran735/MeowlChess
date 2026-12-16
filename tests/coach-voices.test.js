@@ -8,7 +8,7 @@ const GAME = '[White "Alice"]\n[Black "Bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 
 const CHECK_GAME = '[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bb5 Nf6 4. Bxc6 dxc6 5. Qxe5+ Be7 6. Nf3 O-O 1-0';
 const PROMOTION = '[SetUp "1"]\n[FEN "8/P7/7k/7p/8/8/8/7K w - - 0 1"]\n[Result "1-0"]\n\n1. a8=Q Kg5 2. Qd5+ Kh6 1-0';
 const MATE = '[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1';
-const LABELS = ['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder'];
+const LABELS = ['Brilliant', 'Great', 'Tricky', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder'];
 
 function fixture(pgn = GAME) {
   const game = parseGame(pgn);

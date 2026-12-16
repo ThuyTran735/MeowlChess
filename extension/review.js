@@ -68,7 +68,7 @@ function playPositionSound(before, move) {
   if (!state.busy && !state.loading && before !== currentFen()) void moveSounds.play({ capture: !!move?.captured });
 }
 const lineColors = ['#96bc4b', '#55a7d7', '#efa64a'];
-const badgeDescriptions = { Book: 'A recorded opening move without a detected tactical error', Brilliant: 'Sound sacrifice in the engine line', Great: 'A critical choice or a confirmed tactical opportunity', Best: 'The engine’s first choice', Excellent: 'Almost no estimated loss', Good: 'A reasonable move', Inaccuracy: 'A small missed opportunity', Mistake: 'A significant loss of chances', Blunder: 'A large loss of chances' };
+const badgeDescriptions = { Book: 'A recorded opening move without a detected tactical error', Brilliant: 'Sound sacrifice in the engine line', Great: 'A critical choice or a confirmed tactical opportunity', Tricky: 'A Good move or Inaccuracy that poses a difficult tactical problem', Best: 'The engine’s first choice', Excellent: 'Almost no estimated loss', Good: 'A reasonable move', Inaccuracy: 'A small missed opportunity', Mistake: 'A significant loss of chances', Blunder: 'A large loss of chances' };
 function makeBadge(label, extraClass = '') {
   const badge = document.createElement('span'); badge.className = `move-badge ${label.toLowerCase()} ${extraClass}`;
   const icon = document.createElement('img'); icon.src = `move-icons/${label.toLowerCase()}.svg`; icon.alt = ''; icon.draggable = false;
@@ -280,7 +280,10 @@ function setLibraryOpen(open) {
 function keyPlies() {
   return state.result?.moves.filter(move => state.ratingFocus
     ? move.label === state.ratingFocus.label && move.color === state.ratingFocus.color
-    : ['Brilliant', 'Great', 'Mistake', 'Blunder'].includes(move.label)).map(move => move.ply) || [];
+    : ['Brilliant', 'Great', 'Tricky', 'Mistake', 'Blunder'].includes(move.label)).map(move => move.ply) || [];
+}
+function moveCountText(count, label = '') {
+  return `${count} ${label ? label + ' ' : ''}${count === 1 ? 'move' : 'moves'}`;
 }
 function syncRatingFocus() {
   const focus = state.result && state.ratingFocus;
@@ -292,7 +295,7 @@ function syncRatingFocus() {
     button.classList.toggle('rating-match', !!focus && move?.label === focus.label && move?.color === focus.color);
   }
   const plies = keyPlies(), index = plies.indexOf(state.ply);
-  $('key-moments-label').textContent = focus ? `${index < 0 ? '—' : index + 1} / ${plies.length} moves` : 'Key moments';
+  $('key-moments-label').textContent = focus ? `${index < 0 ? '—' : index + 1} / ${moveCountText(plies.length)}` : 'Key moments';
   for (const [id, direction] of [['previous-key', 'Previous'], ['next-key', 'Next']]) $(id).setAttribute('aria-label', `${direction} ${focus ? 'matching move' : 'key moment'}`);
 }
 function focusRating(label, color) {
@@ -563,7 +566,7 @@ function renderInsight() {
 function renderMoves() {
   const container = $('move-list'); container.replaceChildren();
   const moves = state.parsed?.moves || [];
-  $('move-count').textContent = `${Math.ceil(moves.length / 2)} moves`;
+  $('move-count').textContent = moveCountText(Math.ceil(moves.length / 2));
   if (!moves.length) { const p = document.createElement('p'); p.className = 'muted move-empty'; p.textContent = "Your game's moves will appear here."; container.append(p); return; }
   let row, previousNumber;
   moves.forEach((move, index) => {
@@ -654,7 +657,7 @@ function renderGamePerformance() {
     const name = document.createElement('th'); name.scope = 'row'; name.textContent = phase.name; row.append(name);
     for (const color of ['w', 'b']) {
       const item = phase[color], cell = row.insertCell(); cell.dataset.color = color;
-      const description = `${color === 'w' ? 'White' : 'Black'} ${phase.name}: ${item.label ? `${item.label}, ${item.total} moves` : 'no moves in this phase'}`;
+      const description = `${color === 'w' ? 'White' : 'Black'} ${phase.name}: ${item.label ? `${item.label}, ${moveCountText(item.total)}` : 'no moves in this phase'}`;
       const value = item.label ? makeBadge(item.label, 'phase-badge') : document.createElement('span');
       if (!item.label) { value.textContent = '—'; value.className = 'phase-unavailable'; }
       value.title = description; value.setAttribute('aria-label', description); cell.append(value);
@@ -696,7 +699,7 @@ function renderSummary() {
       button.textContent = String(count); button.dataset.count = String(count); button.dataset.color = color; button.dataset.label = label;
       button.disabled = !count || state.busy;
       button.title = `Explore ${color === 'w' ? 'White' : 'Black'} ${label.toLowerCase()} moves`;
-      button.setAttribute('aria-label', `${color === 'w' ? 'White' : 'Black'}: ${count} ${label} moves. Select to explore.`);
+      button.setAttribute('aria-label', `${color === 'w' ? 'White' : 'Black'}: ${moveCountText(count, label)}. Select to explore.`);
       button.addEventListener('click', () => focusRating(label, color));
       return button;
     };
@@ -1216,7 +1219,7 @@ function navigatePosition(ply, { playback = false } = {}) {
   state.study.line.goTo(Math.max(0, Math.min(state.study.line.moves.length, ply)));
   renderBoard(); playPositionSound(before, state.study.line.cursor > oldCursor ? currentMove() : null);
 }
-function nextMistakePly(after) { return state.result?.moves.find(move => move.ply > after && ['Inaccuracy', 'Mistake', 'Blunder'].includes(move.label))?.ply; }
+function nextMistakePly(after) { return state.result?.moves.find(move => move.ply > after && ['Inaccuracy', 'Mistake', 'Blunder'].includes(move.label === 'Tricky' ? move.baseLabel : move.label))?.ply; }
 function startRetry(ply = state.ply) {
   if (!state.result || state.busy || state.loading || !state.parsed.moves[ply - 1]) return;
   setReviewTab('moves');

@@ -3,7 +3,7 @@
 export const PHASE_PERFORMANCE_VERSION = 1;
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const WEIGHTS = { n: 1, b: 1, r: 2, q: 4, p: 0, k: 0 };
-const LABELS = new Set(['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder']);
+const LABELS = new Set(['Brilliant', 'Great', 'Tricky', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder']);
 const PREFERRED = new Set(['Brilliant', 'Great', 'Best']);
 const CLEAN = new Set(['Brilliant', 'Great', 'Best', 'Excellent', 'Good']);
 
@@ -37,7 +37,7 @@ function summarize(moves) {
   side.meanLoss = mean;
   // A special move only represents the whole phase when the rest was clean.
   // In particular, a Brilliant move must not conceal a later mistake/blunder.
-  const clean = mean < 0.01 && scored.every(move => CLEAN.has(move.label) && move.probabilityLoss < 0.04);
+  const clean = mean < 0.01 && scored.every(move => CLEAN.has(move.label === 'Tricky' ? move.baseLabel : move.label) && move.probabilityLoss < 0.04);
   if (clean && scored.some(move => move.label === 'Brilliant')) side.label = 'Brilliant';
   else if (clean && scored.some(move => move.label === 'Great')) side.label = 'Great';
   else if (mean < 0.01 && scored.every(move => PREFERRED.has(move.label))) side.label = 'Best';

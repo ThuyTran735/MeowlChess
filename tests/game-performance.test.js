@@ -91,6 +91,18 @@ test('Brilliant and Great require a real special move and otherwise clean play',
   assert.equal(phase(result([move(END, 'w', 'Excellent', 0)]), 'endgame').w.label, 'Excellent');
 });
 
+test('Tricky contributes its original loss and grade to a phase without hiding errors', () => {
+  const tricky = { ...move(END, 'w', 'Tricky', .02), baseLabel: 'Good' };
+  const great = move(END, 'w', 'Great');
+  const clean = phase(result([great, tricky, move(END)]), 'endgame').w;
+  assert.equal(clean.label, 'Great');
+  assert.equal(clean.scoredTotal, 3);
+  assert.equal(clean.meanLoss, .02 / 3);
+  const risky = { ...tricky, baseLabel: 'Inaccuracy', probabilityLoss: .06 };
+  assert.equal(phase(result([risky]), 'endgame').w.label, 'Inaccuracy');
+  assert.equal(phase(result([great, risky, ...Array(6).fill(move(END))]), 'endgame').w.label, 'Excellent');
+});
+
 test('malformed observations do not create phase labels or mutate the review', () => {
   const input = result([move(END), move('invalid'), move(END, 'x'), move(END, 'w', 'Unknown'), move(END, 'w', 'Best', NaN), move(END, 'w', 'Best', -1), move(END, 'w', 'Best', 2)]);
   const before = structuredClone(input);

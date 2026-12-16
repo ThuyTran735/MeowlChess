@@ -28,7 +28,7 @@ const result = await analyzeGame(pgn, {
   } }),
 });
 // Deliberately synthetic presentation grades. Engine classification is tested elsewhere.
-const grades = ['Brilliant', 'Brilliant', 'Great', 'Mistake', 'Good', 'Best', 'Excellent', 'Book', 'Inaccuracy', 'Blunder', 'Great', 'Best'];
+const grades = ['Brilliant', 'Brilliant', 'Great', 'Mistake', 'Good', 'Best', 'Excellent', 'Book', 'Inaccuracy', 'Blunder', 'Great', 'Tricky'];
 result.moves.forEach((move, index) => { move.label = grades[index]; });
 const root = document.querySelector('#coach-fixture'), mini = document.querySelector('#move-fixture');
 mini.querySelector('img').src = coachPortraitUrl('meowl');
@@ -144,8 +144,8 @@ try {
   };
 
   if (labelsOnly) {
-    const expected = { Brilliant: [1, 2], Great: [3, 11], Best: [6, 12], Excellent: [7], Good: [5], Book: [8], Inaccuracy: [9], Mistake: [4], Blunder: [10] };
-    const kinds = { Brilliant: 'brilliant', Great: 'celebrate', Best: 'celebrate', Excellent: 'approve', Good: 'approve', Book: 'approve', Inaccuracy: 'encourage', Mistake: 'encourage', Blunder: 'encourage' };
+    const expected = { Brilliant: [1, 2], Great: [3, 11], Tricky: [12], Best: [6], Excellent: [7], Good: [5], Book: [8], Inaccuracy: [9], Mistake: [4], Blunder: [10] };
+    const kinds = { Brilliant: 'brilliant', Great: 'great', Tricky: 'curious', Best: 'celebrate', Excellent: 'approve', Good: 'approve', Book: 'approve', Inaccuracy: 'encourage', Mistake: 'encourage', Blunder: 'encourage' };
     const reply = () => page.locator('.coach-message[data-role="coach"]').last();
     const checkCategory = async (question, label, plies = expected[label]) => {
       await ask(question);
@@ -174,8 +174,12 @@ try {
     await page.locator('.coach-perspective').selectOption('b');
     const noGreat = await checkCategory('Show great moves', 'Great', []);
     assert(/no|0|none/i.test(noGreat));
-    await page.locator('.coach-perspective').selectOption('w');
+    await checkCategory('Show !? moves', 'Tricky', [12]);
+    await page.locator('.coach-perspective').selectOption('me');
+    await page.locator('.coach-player-side').selectOption('w');
     await checkCategory('Did I have any brilliants?', 'Brilliant', [1]);
+    await page.locator('.coach-perspective').selectOption('opponent');
+    await checkCategory('Did my opponent have any Tricky moves?', 'Tricky', [12]);
     await page.locator('.coach-perspective').selectOption('both');
     await page.evaluate(() => window.reactionFixture.restoreSaved());
     await ask('Show Brilliant and Great moves');
@@ -190,7 +194,7 @@ try {
       assert((await page.locator('.coach-walkthrough .coach-walkthrough-heading').textContent()).includes(label));
       assert.equal(await page.locator('.coach-walkthrough .coach-rating-icon').count(), 1, 'The walkthrough shows its saved rating icon.');
       assert(await active(kinds[label]).count() > 0, `${label} navigation reaction matches the saved grade.`);
-      if (['Brilliant', 'Great', 'Best'].includes(label)) {
+      if (['Brilliant', 'Great', 'Tricky', 'Best'].includes(label)) {
         const badge = page.locator('.coach-heading .coach-reaction-badge');
         assert.equal(await badge.getAttribute('data-rating'), label);
         assert((await badge.locator('img').getAttribute('src')).endsWith(`/${label.toLowerCase()}.svg`));
@@ -219,7 +223,7 @@ try {
     await page.screenshot({ path: join(root, 'test-results', 'MeowlChess-coach-ratings-mobile.png'), fullPage: true });
     await page.evaluate(() => window.reactionFixture.dispose());
     assert.deepEqual(external, []); assert.deepEqual(errors, []);
-    console.log('PASS: all9 saved grades, plural category queries, exact grade links/icons/reactions, player focus, restored review and320px chips');
+    console.log('PASS: all saved grades, plural category queries, exact grade links/icons/reactions, player focus, restored review and 320px chips');
   } else if (audioOnly) {
     stage = 'recorded clips decode locally';
     assert.equal(await page.locator('.coach-sound-toggle').isChecked(), false);
@@ -378,7 +382,7 @@ try {
   await update({ active: false }); await update({ active: true }); await assertIdle('Switching tabs does not replay a previous Brilliant.');
   await ask('Why was 1... e5 rated this way?'); assert(await active('brilliant').count() > 0, 'Reply about an eligible Brilliant has a special reaction.');
   await idle();
-  await ask('Why was 2. Nf3 rated this way?'); assert(await active('celebrate').count() > 0, 'A Great move receives a positive reaction.');
+  await ask('Why was 2. Nf3 rated this way?'); assert(await active('great').count() > 0, 'A Great move receives its own reaction.');
   await renderedPuppet(); await idle();
   await ask('Why was 2... Nc6 rated this way?'); assert(await active('encourage').count() > 0, 'A mistake receives a reassuring reaction.');
   await renderedPuppet(); await idle();

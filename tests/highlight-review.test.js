@@ -126,7 +126,9 @@ test('highlight work cannot replace a deeper initial evaluation with weaker evid
   const result = await analyzeGame(GIFT, { moveTimeMs: 5000, engineFactory: fixture.engineFactory });
   assert.equal(fixture.calls.length, 4);
   assert.deepEqual(result.positions, initial);
-  assert.equal(result.moves[0].label, 'Good');
+  assert.equal(result.moves[0].label, 'Tricky');
+  assert.equal(result.moves[0].baseLabel, 'Good');
+  assert.equal(result.moves[0].tricky.kind, 'sacrifice');
   assert.equal(result.analysis.highlightPositionCount, 2);
 });
 

@@ -84,6 +84,7 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 4px;
 .count-row img { width: 24px; height: 24px; display: block; margin: auto; }
 .count-row.brilliant strong { color: #26c2a3; }
 .count-row.great strong { color: #749bbf; }
+.count-row.tricky strong { color: #c394f5; }
 .count-row.best strong, .count-row.excellent strong { color: #81b64c; }
 .count-row.good strong { color: #95b776; }
 .count-row.book strong { color: #d5a47d; }

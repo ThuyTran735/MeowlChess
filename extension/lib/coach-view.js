@@ -1,4 +1,5 @@
 import { COACHES, answerCoach, createCoachWalkthrough } from './coach.js';
+import { MOVE_LABELS } from './review.js';
 import { coachPortraitUrl } from './coach-portraits.js';
 import { createCoachMotion } from './coach-motion.js';
 import { createCoachPlayCycle } from './coach-play.js';
@@ -12,10 +13,10 @@ import { normalizeCoachPerspective, resolveCoachFocus, detectCoachPlayerSide } f
 
 const STORAGE_KEY = 'coachPreferences';
 const IDENTITY_KEYS = ['username', 'usernames', 'siteReviewSettings', 'savedAccounts', 'detectedAccounts'];
-const DEFAULT_QUESTIONS = ['Summarize this game', 'What was the biggest mistake?', 'What should I practice?', 'Show Brilliant and Great moves'];
+const DEFAULT_QUESTIONS = ['Summarize this game', 'What was the biggest mistake?', 'What should I practice?', 'Show Brilliant, Great and Tricky moves'];
 const FINAL_RESULTS = new Set(['1-0', '0-1', '1/2-1/2']);
 const MAX_PAIRS = 12;
-const RATINGS = new Set(['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder']);
+const RATINGS = new Set(MOVE_LABELS);
 function ratingIcon(rating) {
   if (!RATINGS.has(rating)) return null;
   const image = node('img', 'coach-rating-icon');
@@ -64,12 +65,12 @@ function actionIcon(name) {
 }
 
 const COACH_SHORT_NAMES = { meowl: 'Meowl', baby: 'Baby Meowl', owl: 'Professor', paws: 'Captain', mellow: 'Mellow', scout: 'Scout', evil: 'Evil Meowl' };
-const ANIMATION_KINDS = [['signature','Signature action'],['greeting','Hello'],['talk','Talking'],['think','Thinking'],['curious','Looking closer'],['brilliant','Brilliant'],['great','Great'],['celebrate','Best'],['approve','Good move'],['encourage','Encouragement'],['idle','While waiting']];
+const ANIMATION_KINDS = [['signature','Signature action'],['greeting','Hello'],['talk','Talking'],['think','Thinking'],['curious','Looking closer'],['brilliant','Brilliant'],['great','Great'],['tricky','Tricky'],['celebrate','Best'],['approve','Good move'],['encourage','Encouragement'],['idle','While waiting']];
 const QUESTION_LABELS = {
   'Summarize this game': ['Game recap', 'recap'],
   'What was the biggest mistake?': ['Biggest mistake', 'flag'],
   'What should I practice?': ['Practice plan', 'focus'],
-  'Show Brilliant and Great moves': ['Standout moves', 'flag'],
+  'Show Brilliant, Great and Tricky moves': ['Standout moves', 'flag'],
   'Explain this position': ['This position', 'focus'],
   'Next key moment': ['Next key moment', 'arrow'],
   'What was better?': ['A better move?', 'recap'],
@@ -169,6 +170,7 @@ export function createCoachView(root, { onNavigate, onOpen, moveReactionTarget =
     if (!move || (focus !== 'both' && focus !== move.color)) return 'talk';
     if (move.label === 'Brilliant') return 'brilliant';
     if (move.label === 'Great') return 'great';
+    if (move.label === 'Tricky') return 'curious';
     if (move.label === 'Best') return 'celebrate';
     if (['Inaccuracy', 'Mistake', 'Miss', 'Blunder'].includes(move.label)) return 'encourage';
     if (['Excellent', 'Good', 'Book'].includes(move.label)) return 'approve';
@@ -648,7 +650,7 @@ export function createCoachView(root, { onNavigate, onOpen, moveReactionTarget =
     soundProfile.textContent = getCoachSoundProfile(coach.id).description;
     soundPreview.setAttribute('aria-label', `Preview ${coach.name}'s voice at this volume`);
     for (const [kind, label] of ANIMATION_KINDS) {
-      const names = COACH_ANIMATION_LABELS[kind]?.[coach.id] || [label];
+      const names = COACH_ANIMATION_LABELS[kind === 'tricky' ? 'curious' : kind]?.[coach.id] || [label];
       const option = animationChoice.querySelector(`[value="${kind}"]`);
       option.textContent = kind === 'signature' ? names[0] : kind === 'idle' ? `${label} · ${names.length} actions` : `${label} · ${names[0]}`;
       option.title = kind === 'idle' ? `${names.length} shuffled idle actions. Play again to see another.` : names.join(' · ');
@@ -892,8 +894,9 @@ export function createCoachView(root, { onNavigate, onOpen, moveReactionTarget =
     stopReactions({ settle: true });
     const bounds = avatar.getBoundingClientRect();
     if (bounds.top < 0 || bounds.bottom > innerHeight) avatar.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    const kind = animationChoice.value;
-    const grade = { brilliant: 'Brilliant', great: 'Great', celebrate: 'Best', approve: 'Good' }[kind];
+    const choice = animationChoice.value;
+    const kind = choice === 'tricky' ? 'curious' : choice;
+    const grade = { brilliant: 'Brilliant', great: 'Great', tricky: 'Tricky', celebrate: 'Best', approve: 'Good' }[choice];
     motion.react(avatar, { kind, grade, coachId: selected.coach, durationMs: kind === 'talk' ? 3000 : undefined,
       waitForVoice: kind !== 'idle' && selected.sounds && selected.volume > 0 });
     if (kind !== 'idle') playSound(kind, [avatar]);

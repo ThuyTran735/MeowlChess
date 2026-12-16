@@ -100,7 +100,7 @@ try {
       assert.equal(await row.locator('th').innerText(), phase.name);
       for (const color of ['w', 'b']) {
         const cell = row.locator(`td[data-color="${color}"]`), expected = phase[color];
-        const label = `${color === 'w' ? 'White' : 'Black'} ${phase.name}: ${expected.label ? `${expected.label}, ${expected.total} moves` : 'no moves in this phase'}`;
+        const label = `${color === 'w' ? 'White' : 'Black'} ${phase.name}: ${expected.label ? `${expected.label}, ${expected.total} ${expected.total === 1 ? 'move' : 'moves'}` : 'no moves in this phase'}`;
         assert.equal(await cell.locator('[aria-label]').getAttribute('aria-label'), label);
         if (expected.label) {
           assert.equal(await cell.locator('.phase-badge').count(), 1);

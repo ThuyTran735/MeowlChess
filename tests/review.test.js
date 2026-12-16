@@ -22,6 +22,32 @@ function fakeEngine(evaluations = []) {
   return { calls, engine, engineFactory: () => engine };
 }
 
+test('Tricky follows the mover’s recorded rating and never changes scores or adds a search', async () => {
+  const pgn = '[WhiteElo "1000"]\n[BlackElo "2250"]\n[SetUp "1"]\n[FEN "6k1/pp3ppp/2n1n3/8/3P4/2N1B3/PP3PPP/6K1 w - - 0 1"]\n[Result "1-0"]\n\n1. d5 1-0';
+  const run = async game => {
+    const fixture = fakeEngine([
+      { ...evaluation(40, null, 'a2a3'), pv: ['a2a3'] },
+      { ...evaluation(10, null, 'c6e7'), pv: ['c6e7'] },
+    ]);
+    const result = await analyzeGame(game, { engineFactory: fixture.engineFactory, highlightAnalysis: false });
+    assert.equal(fixture.calls.length, 2);
+    assert.equal(Object.values(result.summary.w.counts).reduce((sum, value) => sum + value, 0), 1);
+    return result;
+  };
+  const beginner = await run(pgn);
+  const expert = await run(pgn.replace('1000', '2200'));
+  const unrated = await run(pgn.replace('1000', '?'));
+  assert.equal(beginner.moves[0].label, 'Tricky');
+  assert.equal(beginner.moves[0].baseLabel, 'Good');
+  assert.deepEqual(beginner.moves[0].tricky, { kind: 'fork', targets: ['c6', 'e6'], replySan: 'Ne7' });
+  assert.equal(beginner.summary.w.counts.Tricky, 1);
+  assert.equal(beginner.summary.w.counts.Good, 0);
+  assert.equal(expert.moves[0].label, 'Good');
+  assert.equal(unrated.moves[0].label, 'Tricky');
+  assert.equal(beginner.summary.w.accuracy, expert.summary.w.accuracy);
+  assert.equal(beginner.moves[0].accuracy, expert.moves[0].accuracy);
+});
+
 test('parses completed PGN into legal positions and verbose moves', () => {
   const game = parseGame(SHORT);
   assert.equal(game.headers.White, 'Alice');

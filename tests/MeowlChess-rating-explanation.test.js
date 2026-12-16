@@ -56,6 +56,42 @@ test('Best explains first-choice precedence even when adjacent searches drift', 
   assert.equal(output.line.moves[0].san, 'e5');
 });
 
+test('Tricky explains the specific fork and legal defense without changing the base grade', () => {
+  const fen = '6k1/pp3ppp/2n1n3/8/3P4/2N1B3/PP3PPP/6K1 w - - 0 1';
+  for (const [cp, baseLabel] of [[10, 'Good'], [-25, 'Inaccuracy']]) {
+    const input = grade(fixture(['d5'], fen), score(40, 'a2a3'), score(cp, 'c6e7'));
+    const output = explainMoveRating(input);
+    assert.equal(output.label, 'Tricky');
+    assert.equal(output.evidence, 'verified');
+    assert.match(output.reason, /d5 forks the knight on c6 and the knight on e6/);
+    assert.match(output.reason, /Ne7 in reply/);
+    assert(output.reason.includes(baseLabel));
+    assert.match(allText(output), /No player rating was recorded/);
+    assert.deepEqual(output.reasonNotation.map(item => [item.san, item.color]), [['d5', 'w'], ['Ne7', 'b']]);
+    input.result.moves[0].tricky.targets = ['a1', 'h8'];
+    const corrupt = explainMoveRating(input);
+    assert.equal(corrupt.evidence, 'limited');
+    assert.doesNotMatch(corrupt.reason, /a1|h8|forks/);
+  }
+});
+
+test('Tricky verifies sacrifices and mate threats and uses the mover’s recorded rating', () => {
+  const attack = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3';
+  for (const [fen, san, before, after, reason, mentions] of [
+    [giftFen, 'Bxh7+', score(80, 'e1g1'), score(60, 'g8h8'), /offers the bishop on h7/, ['Bxh7+', 'Kh8']],
+    [attack, 'Qh5', score(40, 'g1f3'), score(10, 'g7g6'), /threatens checkmate with Qxf7#/, ['Qh5', 'Qxf7#', 'g6']],
+  ]) {
+    const input = grade(fixture([san], fen), before, after);
+    Object.assign(input.result.game.headers, { WhiteElo: '970', BlackElo: '1220' });
+    const output = explainMoveRating(input);
+    assert.equal(output.label, 'Tricky');
+    assert.equal(output.evidence, 'verified');
+    assert.match(output.reason, reason);
+    assert.match(allText(output), /White’s recorded rating of 970/);
+    assert.deepEqual(output.reasonNotation.map(item => item.san), mentions);
+  }
+});
+
 test('rounding near a threshold never appears to put a loss into a different grade', () => {
   for (const [loss, label, threshold] of [[.00999, 'Excellent', 1], [.03999, 'Good', 4], [.07999, 'Inaccuracy', 8], [.19999, 'Mistake', 20]]) {
     const input = fixture(['e4']);

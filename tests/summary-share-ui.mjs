@@ -46,6 +46,20 @@ try {
   assert(text.some(row=>row.value==='1–0 · White won')===false);
   assert(text.some(row=>row.value.startsWith('½–½ · Draw')));
   assert(text.some(row=>row.value==='Brilliant'));assert(text.some(row=>row.value==='Blunder'));
+  const ratings = text.filter(row => row.x === 627).map(row => row.value);
+  assert.deepEqual(ratings.slice(0, 4), ['Brilliant', 'Great', 'Tricky', 'Best']);
+  const lastRating = text.find(row => row.value === 'Blunder');
+  assert(lastRating.y + 36 < 1081, 'The final badge clears the summary footer.');
+  const oldCounts = await page.evaluate(async () => {
+    const legacy = structuredClone(snapshot);
+    delete legacy.result.summary.w.counts.Tricky;
+    delete legacy.result.summary.b.counts.Tricky;
+    drawnText.length = 0;
+    await renderSummaryImage(legacy);
+    const row = drawnText.findIndex(item => item.value === 'Tricky');
+    return drawnText.slice(row + 1, row + 3).map(item => item.value);
+  });
+  assert.deepEqual(oldCounts, ['0', '0'], 'Reviews from before Tricky still show a zero for both players.');
   assert(text.map(row=>row.value).join(' ').includes('not account Elo'));
   for(const row of text){const left=row.x-(row.align==='center'?row.width/2:row.align==='right'?row.width:0);assert(left>=52&&left+row.width<=1148,`Text overflow: ${row.value}`);}
   await mkdir(join(root,'test-results'),{recursive:true});

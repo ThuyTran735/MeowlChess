@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../extension/vendor/chess.js';
-import { parseGame } from '../extension/lib/review.js';
+import { parseGame, classifyMove } from '../extension/lib/review.js';
 import { answerCoach, describeCoachMove, createCoachWalkthrough, COACHES } from '../extension/lib/coach.js';
 
 const SHORT = '[White "Alice"]\n[Black "Bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0';
@@ -367,9 +367,9 @@ test('prepared walkthrough preserves repetition and terminal game history in eng
 });
 
 
-const ALL_LABELS = ['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder'];
+const ALL_LABELS = ['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder', 'Tricky'];
 function ratingFixture() {
-  const input = fixture('[Result "1/2-1/2"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 1/2-1/2');
+  const input = fixture('[Result "1/2-1/2"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 a5 1/2-1/2');
   input.result.moves.forEach((move, index) => {
     move.label = ALL_LABELS[Math.floor(index / 2)];
     move.probabilityLoss = ['Inaccuracy', 'Mistake', 'Blunder'].includes(move.label) ? 0.2 : 0;
@@ -380,7 +380,7 @@ function ratingFixture() {
 test('category queries find actual saved grades instead of the current Best move', () => {
   const input = ratingFixture();
   for (const [index, label] of ALL_LABELS.entries()) {
-    const plural = label === 'Inaccuracy' ? 'inaccuracies' : label.toLowerCase() + 's';
+    const plural = label === 'Inaccuracy' ? 'inaccuracies' : label === 'Tricky' ? 'tricky moves' : label.toLowerCase() + 's';
     for (const question of [`Show moves rated ${label}`, `Count ${label} moves`, plural.toUpperCase()]) {
       const answer = answerCoach({ ...input, question, ply: 5 });
       assert.equal(answer.matchCount, 2, question);
@@ -400,7 +400,7 @@ test('category queries find actual saved grades instead of the current Best move
 test('category totals, multiple labels and empty counts follow the requested side', () => {
   const input = ratingFixture();
   const every = answerCoach({ ...input, question: 'How many of each?', perspective: 'w', ply: 5 });
-  assert.equal(every.matchCount, 9);
+  assert.equal(every.matchCount, ALL_LABELS.length);
   assert.deepEqual(every.counts, Object.fromEntries(ALL_LABELS.map(label => [label, 1])));
   const mixed = answerCoach({ ...input, question: 'Show greats and brilliants', perspective: 'b' });
   assert.deepEqual(mixed.counts, { Brilliant: 1, Great: 1 });
@@ -439,6 +439,58 @@ test('generic highlights prioritize Brilliant and Great while rated Best remains
   const summary = answerCoach({ ...input, question: 'Summarize this game' });
   assert.match(summary.text, /Brilliant/); assert.match(summary.text, /Great/);
   assert(summary.moves.some(move => move.ply === 1));
+});
+
+function trickyFixture(pgn, ply, bestMove, before, after) {
+  const input = fixture(pgn);
+  const { positions, moves } = input.result, move = moves[ply - 1];
+  Object.assign(positions[ply - 1], { cp: before, bestMove, pv: [bestMove] });
+  positions[ply].cp = after;
+  Object.assign(move, classifyMove(positions[ply - 1], positions[ply], move.color, false, { move, previousMove: moves[ply - 2] }));
+  assert.equal(move.label, 'Tricky');
+  return input;
+}
+
+test('all coaches explain a Tricky fork and the defense without calling it the best move', () => {
+  const input = trickyFixture('[SetUp "1"]\n[FEN "6k1/pp3ppp/2n1n3/8/3P4/2N1B3/PP3PPP/6K1 w - - 0 1"]\n[Result "1-0"]\n\n1. d5 Ne7 1-0',
+    1, 'a2a3', 0, -55);
+  for (const question of ['Show highlights', 'Show !? moves', 'Next key moment', 'Any tricky moves?']) {
+    assert.equal(answerCoach({ ...input, question, perspective: 'w' }).label, 'Tricky', question);
+  }
+  for (const question of ['What is a Tricky move?', 'What does !? mean?']) {
+    assert.match(answerCoach({ ...input, question }).text, /Good move or an Inaccuracy/);
+  }
+  const strongest = answerCoach({ ...input, question: 'What was my best move?', perspective: 'w' });
+  assert.deepEqual(strongest.moves, []);
+  assert.equal(answerCoach({ ...input, question: 'What should I practice?', perspective: 'w' }).moves[0].ply, 1);
+  assert.equal(answerCoach({ ...input, question: 'What was my biggest mistake?', perspective: 'w' }).label, 'Tricky');
+  const prepared = createCoachWalkthrough(input);
+  for (const { id: coach } of COACHES) {
+    const brief = prepared.describe({ ply: 1, coach, explanationLength: 'brief' });
+    const detailed = answerCoach({ ...input, question: brief.suggestion, coach });
+    for (const answer of [brief, detailed]) {
+      assert.equal(answer.label, 'Tricky');
+      assert.match(answer.text, /forks the knight on c6 and the knight on e6/);
+      assert.match(answer.text, /Inaccuracy/);
+      assert(answer.notation.some(({ san, color }) => san === 'Ne7' && color === 'b'));
+    }
+  }
+});
+
+test('Tricky coaching checks the mating idea and the offered piece against the saved position', () => {
+  const mate = trickyFixture('[Result "1-0"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 g6 1-0',
+    5, 'g1f3', 80, 60);
+  const comment = describeCoachMove({ ...mate, ply: 5 });
+  assert(comment.notation.some(({ san, color }) => san === 'Qxf7#' && color === 'w'));
+  assert(comment.notation.some(({ san, color }) => san === 'g6' && color === 'b'));
+  mate.result.moves[4].tricky.threatSan = 'Qh9#';
+  assert.doesNotMatch(describeCoachMove({ ...mate, ply: 5 }).text, /Qh9|threatens checkmate/);
+
+  const sacrifice = trickyFixture('[SetUp "1"]\n[FEN "r1bq1rk1/pppnbppp/4p3/3p4/3P4/3BPN2/PPP2PPP/RNBQK2R w KQ - 0 1"]\n[Result "1-0"]\n\n1. Bxh7+ Kh8 1-0',
+    1, 'e1g1', 80, 60);
+  const tip = answerCoach({ ...sacrifice, ply: 1, question: 'Why was this Tricky?' });
+  assert.match(tip.text, /offers the bishop on h7/);
+  assert(tip.notation.some(({ san, color }) => san === 'Kh8' && color === 'b'));
 });
 
 test('label definitions and specific move questions do not turn into category searches', () => {
@@ -490,7 +542,7 @@ test('next key moment follows the reviewed timeline and selected side without wr
   assert.equal(later.subjectPly, 13);
   assert.equal(later.label, 'Inaccuracy');
   assert.match(later.text, /Pause before this move/);
-  const last = answerCoach({ ...input, question: 'Next key moment', ply: 18, perspective: 'b' });
+  const last = answerCoach({ ...input, question: 'Next key moment', ply: input.result.moves.length, perspective: 'b' });
   assert.equal(last.subjectPly, undefined);
   assert.match(last.text, /last recorded key moment/);
   assert.deepEqual(last.moves, [{ ply: 2, label: '1... e5', notation: [{ start: 5, end: 7, san: 'e5', color: 'b' }] }]);
@@ -536,7 +588,7 @@ test('walkthrough offers an evidence-linked question and the next matching key m
   input.result.positions[2].bestMove = 'f1c4';
   input.result.positions[2].pv = ['f1c4'];
   assert.equal(describeCoachMove({ ...input, ply: 3 }).suggestion, 'What was better than 2. Nf3?');
-  assert.equal(describeCoachMove({ ...input, ply: 18 }).nextMoment, null);
+  assert.equal(describeCoachMove({ ...input, ply: input.result.moves.length }).nextMoment, null);
 });
 
 test('coach character profiles have distinct immutable traits and useful supported prompts', () => {

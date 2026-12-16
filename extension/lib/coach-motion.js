@@ -5,7 +5,7 @@ import { createCoachIdleCycle } from './coach-idle-cycle.js';
 import { coachPlayAction, coachPlayPoseAt } from './coach-play.js';
 
 const COACH_IDS = new Set(['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby']);
-const MOVE_GRADES = new Set(['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder']);
+const MOVE_GRADES = new Set(['Brilliant', 'Great', 'Tricky', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder']);
 const IDLE_DELAYS = Object.freeze({ meowl: 9000, owl: 11000, paws: 8000, mellow: 13000, scout: 10000, evil: 11000, baby: 10000 });
 const FRAME_INTERVAL = 1000 / 60;
 const COMPACT_FRAME_INTERVAL = 1000 / 30;
@@ -495,7 +495,7 @@ export function createCoachMotion({ isEnabled = () => true, isVisible = () => tr
       }
       effects.push(stars);
       if (kind === 'brilliant' && actor.dataset.compact !== 'true') effects.push(decoration(actor, 'coach-reaction-ring'));
-    } else if ((kind === 'curious' || kind === 'think') && actor.dataset.compact !== 'true') {
+    } else if ((kind === 'curious' && !rating || kind === 'think') && actor.dataset.compact !== 'true') {
       const thought = decoration(actor, 'coach-reaction-thought');
       for (let index = 0; index < 3; index++) thought.append(actor.ownerDocument.createElement('i'));
       effects.push(thought);

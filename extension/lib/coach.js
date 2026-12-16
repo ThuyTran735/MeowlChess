@@ -2,6 +2,8 @@ import { Chess } from '../vendor/chess.js';
 import { explainConsequence } from './tactics.js';
 import { createStudyLine } from './study.js';
 import { parseCompletedPgn } from './pgn.js';
+import { MOVE_LABELS } from './review.js';
+import { trickyReason } from './rating-explanation.js';
 import { getPhasePerformance } from './game-performance.js';
 import { recognizeOpening } from './openings.js';
 import { createCoachText } from './coach-notation.js';
@@ -11,7 +13,7 @@ import { COACHES, coachResponseText, coachStudyStep, coachMoveLead, coachMoveTas
 export { COACHES } from './coach-personalities.js';
 
 const RESULTS = new Set(['1-0', '0-1', '1/2-1/2']);
-const LABELS = new Set(['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder']);
+const LABELS = new Set(MOVE_LABELS);
 const ERRORS = new Set(['Inaccuracy', 'Mistake', 'Blunder']);
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const MAX_QUESTION = 600;
@@ -132,8 +134,15 @@ function locateMove(question, context, ply, previousPly, perspective) {
 function evidenceFor(context, move) {
   const evaluation = context.result.positions[move.ply];
   try {
-    const pv = Array.isArray(evaluation?.pv) ? evaluation.pv.slice(0, 24) : [];
+    let pv = Array.isArray(evaluation?.pv) ? evaluation.pv.slice(0, 24) : [];
+    if (move.label === 'Tricky' && evaluation.bestMove !== pv[0]) pv = [evaluation.bestMove];
     const line = context.lineAt ? context.lineAt(move.ply, pv) : createStudyLine(context.pgn, move.ply, pv);
+    if (move.label === 'Tricky') {
+      // Share the review's legal-position checks before naming targets, threats or replies.
+      const { result, notation } = context;
+      return trickyReason({ move, result, ply: move.ply }, result.positions[move.ply - 1], evaluation, line,
+        item => notation.move(item.san, item.color)) || LABEL_DEFINITIONS.Tricky;
+    }
     line.goTo?.(line.moves.length);
     if (line.terminal && line.terminalReason !== 'Checkmate') {
       return `${line.moves.length ? 'In the shown continuation, the position is drawn' : 'This position is drawn'} by ${line.terminalReason.toLowerCase()}.`;
@@ -183,22 +192,24 @@ function moveAnswer(context, move, coach, better = false) {
   const loss = move.label === 'Book' ? 'It follows the local opening reference; Book moves are excluded from the study score.'
     : move.probabilityLoss >= 0.01 ? `The estimated expected-score loss is about ${Math.round(move.probabilityLoss * 100)} percentage points.`
     : 'The recorded loss of estimated chances is less than one percentage point.';
-  let text = context.brief ? `${grade} ${loss}` : `${grade} ${LABEL_DEFINITIONS[move.label]} ${loss}`;
+  let text = move.label === 'Tricky' ? `${grade} ${evidenceFor(context, move)} ${loss}`
+    : context.brief ? `${grade} ${loss}` : `${grade} ${LABEL_DEFINITIONS[move.label]} ${loss}`;
   if (suggestion) text += `\n\n${same ? 'The engine preferred the move played' : `The engine preferred ${suggestion.san}`} at this search time. ${context.brief ? 'Line starts' : 'Suggested line'}: ${suggestion.line}.${suggestion.truncated ? ' Only the legal part of the line is shown.' : ''}`;
   else text += '\n\nNo legal preferred move is available in the saved analysis. Try a deeper review.';
-  if (!better || !same) text += `\n\nAfter the played move: ${evidenceFor(context, move)}`;
+  if (move.label !== 'Tricky' && (!better || !same)) text += `\n\nAfter the played move: ${evidenceFor(context, move)}`;
   if (!context.brief) text += `\n\n${coachMoveTask(coach, moveVoiceDetails(context, move, suggestion))}`;
   return response(text, { coach, kind: 'move', moves: [action(context, move)], subjectPly: move.ply, label: move.label, suggestions: [`Why was ${moveLabel(context, move)} rated ${move.label}?`, 'What should I practice?', 'Summarize this game'] });
 }
 
 const LABEL_ALIASES = [
-  ['Brilliant', /\bbrilliants?\b/i], ['Great', /\bgreats?\b/i], ['Best', /\bbests?\b/i],
+  ['Brilliant', /\bbrilliants?\b/i], ['Great', /\bgreats?\b/i], ['Tricky', /\btrick(?:y|ies)\b/i], ['Best', /\bbests?\b/i],
   ['Excellent', /\bexcellents?\b/i], ['Good', /\bgoods?\b/i], ['Book', /\bbooks?\b/i],
   ['Inaccuracy', /\binaccurac(?:y|ies)\b/i], ['Mistake', /\bmistakes?\b/i], ['Blunder', /\bblunders?\b/i],
 ];
 const LABEL_DEFINITIONS = Object.freeze({
   Brilliant: 'A sound sacrifice identified in the saved engine line.',
   Great: 'A critical choice or a tactical opportunity confirmed by the engine.',
+  Tricky: 'A Good move or an Inaccuracy that gives the opponent a tough tactical problem. Look for a fork, a mating threat, or a sacrifice that the engine’s top choice didn’t offer. I use the player’s recorded rating, when available, to estimate how unusual the idea is.',
   Best: 'The engine’s first choice at the saved search time.',
   Excellent: 'A move with almost no estimated loss of chances.',
   Good: 'A reasonable move with a small estimated loss of chances.',
@@ -207,11 +218,12 @@ const LABEL_DEFINITIONS = Object.freeze({
   Mistake: 'A significant estimated loss of chances.',
   Blunder: 'A large estimated loss of chances.',
 });
-const HIGHLIGHT_ORDER = ['Brilliant', 'Great', 'Best', 'Excellent', 'Good'];
+const STANDOUTS = ['Brilliant', 'Great', 'Tricky'];
+const HIGHLIGHT_ORDER = [...STANDOUTS, 'Best', 'Excellent', 'Good'];
 
 function highlights(context, side, starsOnly = false) {
   return context.result.moves.filter(move => (side === 'both' || side === move.color)
-    && (starsOnly ? ['Brilliant', 'Great'].includes(move.label) : HIGHLIGHT_ORDER.includes(move.label)))
+    && (starsOnly ? STANDOUTS : HIGHLIGHT_ORDER).includes(move.label))
     .sort((a, b) => HIGHLIGHT_ORDER.indexOf(a.label) - HIGHLIGHT_ORDER.indexOf(b.label)
       || a.probabilityLoss - b.probabilityLoss || a.ply - b.ply);
 }
@@ -226,11 +238,11 @@ function categoryAnswer(context, question, side, coach, found, ply) {
     || /\b(?:rating|label|move)\s+breakdown\b/i.test(question)
     || /\b(?:show|list)\b.*\ball (?:move )?(?:ratings?|labels?|categories)\b/i.test(question);
   const definitions = /\b(?:meaning|means?|define|definition|difference|counts? as)\b/i.test(question)
-    || (!/\b(?:my|mine|white|black|opponent)\b/i.test(question) && /^(?:what (?:is|are)|what's|explain)\s+(?:a |an )?(?:brilliants?|greats?|excellents?|goods?|books?|inaccurac(?:y|ies)|mistakes?|blunders?)(?:\s+(?:moves?|ratings?|labels?))?[?!.]*$/i.test(question))
+    || (!/\b(?:my|mine|white|black|opponent)\b/i.test(question) && /^(?:what (?:is|are)|what's|explain)\s+(?:a |an )?(?:brilliants?|greats?|tricky|excellents?|goods?|books?|inaccurac(?:y|ies)|mistakes?|blunders?)(?:\s+(?:moves?|ratings?|labels?))?[?!.]*$/i.test(question))
     || /\bexplain\b.*\b(?:rating|label|category)\b/i.test(question);
   if (definitions && (labels.length || /\b(?:ratings|labels|categories)\b/i.test(question))) {
     if (!labels.length) labels = [...LABELS];
-    return response(`${labels.map(label => `${label}: ${LABEL_DEFINITIONS[label]}`).join('\n')}\n\nThese are MeowlChess’s review labels. A deeper search can change them.`, { coach, kind: 'catalog', labels, suggestions: ['Show Brilliant moves', 'Show Great moves', 'How many of each rating?'] });
+    return response(`${labels.map(label => `${label}: ${LABEL_DEFINITIONS[label]}`).join('\n')}\n\nThese are MeowlChess’s review labels. A deeper search can change them.`, { coach, kind: 'catalog', labels, suggestions: ['Show Brilliant moves', 'Show Great moves', 'Show Tricky moves'] });
   }
   const bareLabels = labels.length && LABEL_ALIASES.reduce((text, [, pattern]) => text.replace(new RegExp(pattern.source, 'gi'), ''), question)
     .replace(/\b(?:moves?|and|or)\b/gi, '').replace(/[\s?!.,/]+/g, '') === '';
@@ -239,11 +251,14 @@ function categoryAnswer(context, question, side, coach, found, ply) {
   const genericHighlights = /\b(?:highlights?|strongest|standouts?)\b/i.test(question)
     || (labels.includes('Best') && !exactBest && /\bbest moves?\b/i.test(question));
   if (genericHighlights) {
-    const matches = highlights(context, side);
-    if (!matches.length) return response(`There are no moves rated Brilliant, Great, Best, Excellent, or Good${side === 'both' ? '' : ` for ${sideName(side)}`} in this review.`, { coach, kind: 'catalog', matchCount: 0, labels: HIGHLIGHT_ORDER });
+    // A Tricky move can cost chances. Include it in highlights, never call it the best move.
+    const strengthOnly = /\b(?:best|strongest)\b/i.test(question);
+    const grades = strengthOnly ? HIGHLIGHT_ORDER.filter(label => label !== 'Tricky') : HIGHLIGHT_ORDER;
+    const matches = highlights(context, side).filter(move => grades.includes(move.label));
+    if (!matches.length) return response(`There are no moves rated ${grades.join(', ')}${side === 'both' ? '' : ` for ${sideName(side)}`} in this review.`, { coach, kind: 'catalog', matchCount: 0, labels: grades });
     const singular = /\b(?:best|strongest) move\b/i.test(question) && !/\bmoves\b/i.test(question);
     const shown = matches.slice(0, singular ? 1 : 4), first = shown[0];
-    return response(`Strong reviewed ${singular ? 'moment' : 'moments'}${side === 'both' ? '' : ` for ${sideName(side)}`}: ${shown.map(move => `${moveLabel(context, move)} (${move.label})`).join(', ')}.\n\nBrilliant and Great are shown before other strong grades. This selection uses the saved labels; it does not establish a uniquely decisive move.`, {
+    return response(`${strengthOnly ? 'Strong' : 'Notable'} reviewed ${singular ? 'moment' : 'moments'}${side === 'both' ? '' : ` for ${sideName(side)}`}: ${shown.map(move => `${moveLabel(context, move)} (${move.label})`).join(', ')}.\n\nBrilliant and Great come first. ${shown.some(move => move.label === 'Tricky') ? 'Tricky flags a difficult reply even when the move gives up some chances.' : 'These labels alone do not establish which move decided the game.'}`, {
       coach, kind: 'catalog', moves: shown.map(move => action(context, move)), subjectPly: first.ply, label: first.label, labels: [...new Set(shown.map(move => move.label))], matchCount: matches.length,
       suggestions: [`Why was ${moveLabel(context, first)} rated ${first.label}?`, 'Show moves rated Best', 'Show Brilliant moves'],
     });
@@ -272,7 +287,8 @@ function categoryAnswer(context, question, side, coach, found, ply) {
 }
 
 function worstMoves(context, side) {
-  return context.result.moves.filter(move => (side === 'both' || move.color === side) && ERRORS.has(move.label))
+  return context.result.moves.filter(move => (side === 'both' || move.color === side)
+    && ERRORS.has(move.label === 'Tricky' ? move.baseLabel : move.label))
     .sort((a, b) => b.probabilityLoss - a.probabilityLoss || b.loss - a.loss || a.ply - b.ply);
 }
 
@@ -293,10 +309,10 @@ function summaryAnswer(context, side, coach) {
     const moves = context.result.moves.filter(move => move.color === color);
     const errors = worstMoves(context, color);
     const score = context.result.summary?.[color]?.accuracy;
-    const stars = highlights(context, color, true);
+    const stars = highlights(context, color, true).filter(move => move !== errors[0]);
     paragraphs.push(context.brief
       ? `${sideName(color)}${Number.isFinite(score) ? `: study score ${score.toFixed(1)}` : ''}. ${errors.length ? `Largest estimated loss: ${moveLabel(context, errors[0])} (${errors[0].label}).` : 'No Inaccuracies, Mistakes, or Blunders recorded.'}${stars.length ? ` Standout: ${moveLabel(context, stars[0])} (${stars[0].label}).` : ''}`
-      : `${sideName(color)} played ${moves.length} moves${Number.isFinite(score) ? ` with a study score of ${score.toFixed(1)}` : ''}. ${errors.length ? `${errors.length} were rated Inaccuracy, Mistake, or Blunder; the largest estimated loss was ${moveLabel(context, errors[0])}.` : 'No moves were rated Inaccuracy, Mistake, or Blunder.'}${stars.length ? ` Highlights: ${stars.slice(0, 2).map(move => `${moveLabel(context, move)} (${move.label})`).join(', ')}.` : ''}`);
+      : `${sideName(color)} played ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}${Number.isFinite(score) ? ` with a study score of ${score.toFixed(1)}` : ''}. ${errors.length ? `${errors.length} ${errors.length === 1 ? 'move' : 'moves'} fell in the Inaccuracy range or worse. The largest estimated loss came on ${moveLabel(context, errors[0])} (${errors[0].label}).` : 'No moves were rated Inaccuracy, Mistake, or Blunder.'}${stars.length ? ` Highlights: ${stars.slice(0, 2).map(move => `${moveLabel(context, move)} (${move.label})`).join(', ')}.` : ''}`);
   }
   const worst = worstMoves(context, side);
   if (!context.brief) paragraphs.push(coachStudyStep(coach, worst.length ? moveLabel(context, worst[0]) : '', !!worst.length));
@@ -324,7 +340,7 @@ function materialAnswer(context, ply, coach) {
 
 function keyMoments(context, side) {
   return context.result.moves.filter(move => (side === 'both' || side === move.color)
-    && (ERRORS.has(move.label) || move.label === 'Brilliant' || move.label === 'Great'));
+    && (ERRORS.has(move.label) || STANDOUTS.includes(move.label)));
 }
 
 function nextMomentAnswer(context, ply, side, coach) {
@@ -333,7 +349,7 @@ function nextMomentAnswer(context, ply, side, coach) {
   if (!next) {
     return response(moments.length
       ? `You’ve reached the last recorded key moment${side === 'both' ? '' : ` for ${sideName(side)}`}. Revisit the first one below, or look over the game summary.`
-      : `There are no moves rated Brilliant, Great, Inaccuracy, Mistake, or Blunder${side === 'both' ? '' : ` for ${sideName(side)}`} in this review. Choose a close decision in the move list to explore.`, {
+      : `There are no moves rated Brilliant, Great, Tricky, Inaccuracy, Mistake, or Blunder${side === 'both' ? '' : ` for ${sideName(side)}`} in this review. Choose a close decision in the move list to explore.`, {
       coach, kind: 'moment', moves: moments.length ? [action(context, moments[0])] : [], suggestions: ['Summarize this game', 'Explain this position', 'Show highlights'],
     });
   }
@@ -380,7 +396,7 @@ function answerCoachResponse({ question, result, game, ply = 0, perspective = 'b
   coach = COACHES.some(item => item.id === coach) ? coach : 'meowl';
   if (typeof question !== 'string' || !question.trim()) return response('Ask about this game, choose a suggested question, or select a move to discuss it.', { coach });
   if (question.length > MAX_QUESTION) return response(`Please keep your question under ${MAX_QUESTION} characters and focus on one game question.`, { coach });
-  question = question.trim().replace(/[’‘]/g, "'");
+  question = question.trim().replace(/[’‘]/g, "'").replace(/(^|\s)!\?(?=\s|$|[?.,!])/g, '$1Tricky');
   const context = contextFor(result, game);
   if (!context) return response('Finish reviewing a completed game first. Then I can explain its moves and saved engine analysis.', { coach, suggestions: [] });
   context.notation = notation;
@@ -445,7 +461,7 @@ function answerCoachResponse({ question, result, game, ply = 0, perspective = 'b
     const index = found.explicit ? move.ply : ply, suggestion = legalSuggestion(context, index);
     return response(suggestion ? `From ${index ? `the position after ${moveLabel(context, result.moves[index - 1])}` : 'the starting position'}, the saved engine line ${context.brief ? 'starts with' : 'is'} ${suggestion.line}.\n\n${context.brief ? '' : 'This is a concrete continuation at the saved search time. '}I cannot verify a broader strategic plan from that line alone.` : 'There is no legal next-move suggestion in the saved analysis for this position. It may be terminal; otherwise, analyze it more deeply.', { coach, kind: 'facts', ...(index ? { moves: [action(context, result.moves[index - 1])], subjectPly: index, label: result.moves[index - 1].label } : {}) });
   }
-  if (found.explicit || /\b(move|moves|grade|rated|rating|label|brilliant|great|best|excellent|good|mistake|blunder|inaccuracy|better|instead)\b/i.test(question)
+  if (found.explicit || /\b(move|moves|grade|rated|rating|label|brilliant|great|tricky|best|excellent|good|mistake|blunder|inaccuracy|better|instead)\b/i.test(question)
     || /^(?:why|explain (?:this|that|it))[?!.]*$/i.test(question)) {
     if (!move) return response('Select a move in the game, or include its number and side in your question, such as “Why was 2...Nc6 good?”', { coach, moves: result.moves.slice(0, 2).map(move => action(context, move)) });
     return moveAnswer(context, move, coach, /\b(better|instead|best)\b/i.test(question));
@@ -473,7 +489,7 @@ function describeMoveInContext(context, { ply, perspective = 'both', playerSide,
   if (suggestion && suggestion.uci !== played && move.label !== 'Book') {
     parts.push(`The ${context.brief ? 'saved ' : ''}engine preferred ${suggestion.san}.`);
   }
-  if (ERRORS.has(move.label) || ['Brilliant', 'Great'].includes(move.label) || /[+#]/.test(move.san)) {
+  if (ERRORS.has(move.label) || STANDOUTS.includes(move.label) || /[+#]/.test(move.san)) {
     parts.push(evidenceFor(context, move));
   } else if (move.label === 'Book') {
     parts.push('Book moves are excluded from the study score.');
@@ -486,7 +502,7 @@ function describeMoveInContext(context, { ply, perspective = 'both', playerSide,
   const next = keyMoments(context, ['w', 'b'].includes(perspective) ? perspective : 'both').find(item => item.ply > ply);
   return {
     subjectPly: ply, label: move.label, heading: `${moveLabel(context, move)} · ${move.label}`, text: parts.join(' '),
-    suggestion: suggestion && suggestion.uci !== played && move.label !== 'Book'
+    suggestion: suggestion && suggestion.uci !== played && !['Book', 'Tricky'].includes(move.label)
       ? `What was better than ${moveLabel(context, move)}?` : `Why was ${moveLabel(context, move)} rated ${move.label}?`,
     nextMoment: next ? { ...action(context, next), rating: next.label } : null,
   };

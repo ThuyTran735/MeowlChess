@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { expectedScore } from './review.js';
+import { expectedScore, recordedPlayerRating } from './review.js';
 
 export const GAME_RATING_VERSION = 'meowlchess-rating-3';
 
@@ -12,13 +12,6 @@ const UPWARD_EVIDENCE_DECISIONS = 40;
 const clampRating = value => Math.max(MIN_RATING, Math.min(MAX_RATING, value));
 const unavailable = (reason, eligibleMoves = 0) => ({ rating: null, eligibleMoves, reason });
 const unavailableBoth = reason => ({ w: unavailable(reason), b: unavailable(reason) });
-
-function playerRating(headers, color) {
-  const value = headers?.[color === 'w' ? 'WhiteElo' : 'BlackElo'];
-  if (typeof value !== 'string' || !/^\d{1,4}$/.test(value.trim())) return null;
-  const rating = Number(value);
-  return Number.isInteger(rating) && rating >= MIN_RATING && rating <= MAX_RATING ? rating : null;
-}
 
 /**
  * An experimental, rating-referenced study heuristic, not calibrated Elo or a
@@ -80,7 +73,7 @@ export function estimateGameRatings(result) {
   return Object.fromEntries(['w', 'b'].map(color => {
     const { loss, squaredLoss, count, deep } = totals[color];
     if (invalid.has(color)) return [color, unavailable('Invalid analysis', count)];
-    const baseline = playerRating(result.game?.headers, color);
+    const baseline = recordedPlayerRating(result.game?.headers, color);
     if (baseline === null) return [color, unavailable('Player rating unavailable', count)];
     if (count < MIN_DECISIONS) return [color, unavailable('Not enough moves', count)];
     const meanLoss = loss / count;

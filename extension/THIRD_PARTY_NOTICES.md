@@ -67,7 +67,7 @@ The twelve unmodified 300×300 Neo PNG piece images in `extension/pieces/` are f
 
 - `https://www.chess.com/chess-themes/pieces/neo/300/{piece}.png`, where piece is wp, wn, wb, wr, wq, wk, bp, bn, bb, br, bq, or bk.
 
-The move-badge SVGs in `extension/move-icons/` use symbol contours extracted from Chess.com's public Chess V3 icon font, with circular backgrounds, colors and sizing matching the supplied screenshots:
+The purple `tricky.svg` badge was drawn for MeowlChess. The other move-badge SVGs in `extension/move-icons/` use symbol contours extracted from Chess.com's public Chess V3 icon font, with circular backgrounds, colors and sizing matching the supplied screenshots.
 
 - Font source: https://www.chess.com/bundles/web/fonts/chessglyph-v3/chessglyph-v3.274864ae.woff
 - Palette reference: https://www.chess.com/bundles/app/vite/main-global-styles.HF1rcCqZrQ.css

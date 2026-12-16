@@ -191,6 +191,52 @@ try {
   assert.equal(await page.evaluate(() => window.ratingEngineStarts), 0);
   await assertNotation(page.locator('#rating-dialog-move .move-notation'), saved.moves[3]);
   await page.keyboard.press('Escape'); await assertFocus(heading);
+  stage = 'Tricky filters, board marks and saved tactical evidence';
+  const trickyId = await page.evaluate(async () => {
+    const { createReviewLibrary } = await import('./lib/library.js');
+    const { ANALYSIS_VERSION, analyzeGame } = await import('./lib/review.js');
+    const { importPgn } = await import('./lib/pgn.js');
+    const pgn = '[White "White"]\n[Black "Black"]\n[WhiteElo "970"]\n[BlackElo "1120"]\n[SetUp "1"]\n[FEN "6k1/pp3ppp/2n1n3/8/3P4/2N1B3/PP3PPP/6K1 w - - 0 1"]\n[Result "1-0"]\n\n1. d5 1-0';
+    const library = createReviewLibrary({ analysisVersion: ANALYSIS_VERSION });
+    const evaluations = [[40, 'a2a3'], [10, 'c6e7']];
+    const result = await analyzeGame(pgn, { highlightAnalysis: false, engineFactory: () => ({
+      async init() {}, dispose() {},
+      async evaluate() {
+        const [cp, bestMove] = evaluations.shift();
+        return { cp, bestMove, depth: 14, mate: null, pv: [bestMove], candidates: [] };
+      },
+    }) });
+    try {
+      const record = await library.saveReview(importPgn(pgn), result, { engineId: 'stockfish', engineName: 'Stockfish 18', moveTimeMs: 150, multiPV: 1, highlightAnalysis: false });
+      const { reviewSettings } = await chrome.storage.local.get('reviewSettings');
+      await chrome.storage.local.set({ reviewSettings: { ...reviewSettings, badges: true } });
+      return record.id;
+    } finally { await library.close(); }
+  });
+  await page.goto(`${origin}/review.html?reviewId=${trickyId}`);
+  const row = page.locator('.classification-count.tricky');
+  await row.waitFor({ state: 'visible' });
+  assert.deepEqual(await row.locator('button').allTextContents(), ['1', '0']);
+  assert(await row.locator('img').evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
+  assert(await row.locator('[data-color="b"]').isDisabled());
+  assert.match(await row.locator('[data-color="w"]').getAttribute('aria-label'), /1 Tricky move\./);
+  await row.locator('[data-color="w"]').click();
+  assert.match(await page.locator('#rating-focus-label').innerText(), /White · Tricky/);
+  assert.equal(await page.locator('#key-moments-label').innerText(), '1 / 1 move');
+  assert.equal(await page.locator('.square.rated-tricky').count(), 2);
+  assert.equal(await page.locator('[data-square="d5"] .board-move-badge img').getAttribute('src'), 'move-icons/tricky.svg');
+  await capture('tricky-board');
+  await ratingButton(1).click();
+  assert.equal(await dialog.getAttribute('data-evidence'), 'verified');
+  assert.equal(await page.locator('#rating-dialog-title').innerText(), 'Why Tricky?');
+  assert.match(await plainText(page.locator('#rating-dialog-reason')), /d5 forks .*c6 .*e6.*Ne7.*Good/);
+  await page.locator('#rating-dialog-details > summary').click();
+  assert.match(await page.locator('#rating-dialog-facts').innerText(), /recorded rating of 970/);
+  await assertFits(); await capture('tricky');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await assertFits();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.ratingEngineStarts), 0);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
   console.log('PASS: reopened saved review explains its stored grade locally with no engine or network requests');
 } catch (error) {

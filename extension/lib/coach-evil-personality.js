@@ -4,7 +4,7 @@ export const EVIL_COACH = {
   id: 'evil', name: 'Evil Meowl',
   description: 'A tiny villain with very big plans. Test the reply before the evil laugh.',
   traits: ['Mischievous', 'Scheming'],
-  suggestions: ['Show Brilliant and Great moves', 'What was better?', 'Explain this position', 'What should I practice?'],
+  suggestions: ['Show Brilliant, Great and Tricky moves', 'What was better?', 'Explain this position', 'What should I practice?'],
 };
 
 export const EVIL_VOICE = {
@@ -31,6 +31,7 @@ export const EVIL_VOICE = {
     capture: 'Tempting loot. Count the capture only after checking every legal recapture.',
     castle: 'The king has changed hideouts. Inspect its safety and the rook’s new work.',
     book: 'A scheme from the archives. Explain the opening move’s purpose before memorising its name.',
+    tricky: 'Play the defender and spoil the scheme. I’ll allow it just this once.',
     sacrifice: 'The bait is on the board. Trace the offered material through the saved line before claiming it works.',
     alternative: 'Plot an alternative, then try to ruin it with the opponent’s strongest reply. Compare it with the saved line.',
     missing: 'The secret file is incomplete. Get a deeper review with a legal continuation before inventing the next chapter.',
@@ -55,6 +56,7 @@ export const EVIL_VOICE = {
       'That earns a tiny villainous flourish.', 'A Brilliant has entered the secret files.',
       'The cape is impressed by this one.',
     ],
+    Tricky: ['Finally, a little mischief.', 'My kind of scheme!', 'Somebody set a trap. Delightful.', 'I’m saving the evil laugh for the reply.', 'An entry for the book of sneaky plans.'],
     Great: [
       'A sharp find for the secret notebook.', 'This important choice deserves an evil little nod.',
       'A Great move has caught my attention.', 'Here is a standout moment in the scheme.',

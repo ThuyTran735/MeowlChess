@@ -41,6 +41,49 @@ async function fixture(pgn = PGN) {
 }
 const create = (store, options = {}) => createReviewLibrary({ store, analysisVersion: 'test-v1', ...options });
 
+test('Tricky keeps the underlying practice decision and reopens older reviews without rewriting the library', async () => {
+  const pgn = '[White "Alice"]\n[Black "Bob"]\n[WhiteElo "1000"]\n[BlackElo "2250"]\n[SetUp "1"]\n[FEN "6k1/pp3ppp/2n1n3/8/3P4/2N1B3/PP3PPP/6K1 w - - 0 1"]\n[Result "1-0"]\n\n1. d5 1-0';
+  const result = await analyzeGame(pgn, { highlightAnalysis: false, engineFactory: () => ({
+    async init() {}, dispose() {},
+    async evaluate(_fen, { moves }) {
+      const bestMove = moves.length ? 'c6e7' : 'a2a3';
+      return { cp: moves.length ? -20 : 40, mate: null, bestMove, pv: [bestMove], candidates: [], depth: 14 };
+    },
+  }) });
+  const options = { analysisVersion: result.analysis.version };
+  const settings = { ...SETTINGS, ...options, highlightAnalysis: false };
+  const store = memoryStore(), library = create(store, options);
+  const saved = await library.saveReview(importPgn(pgn), result, settings);
+  assert.equal(saved.result.moves[0].label, 'Tricky');
+  assert.equal(saved.result.moves[0].baseLabel, 'Inaccuracy');
+  await library.toggleBookmark(saved.id, 1, { note: 'Find the fork' });
+  assert.equal((await library.listPracticePositions()).length, 0);
+  assert.equal((await library.listPracticePositions({ includeInaccuracies: true }))[0].ply, 1);
+  const restored = create(memoryStore(), options);
+  await restored.mergeBackupData(await library.exportBackupData());
+  assert.deepEqual((await restored.loadReview(saved.id)).result.moves[0].tricky, result.moves[0].tricky);
+  const invalid = copy(result);
+  invalid.moves[0].tricky.targets = ['c6', 'c6'];
+  await assert.rejects(library.saveReview(importPgn(pgn), invalid, settings), error => error.code === 'invalid');
+
+  const legacy = store.records.get(saved.id).result;
+  const move = legacy.moves[0];
+  move.label = move.baseLabel;
+  move.explanation = 'Consider a3.';
+  delete move.baseLabel;
+  delete move.tricky;
+  delete legacy.summary.w.counts.Tricky;
+  delete legacy.summary.b.counts.Tricky;
+  legacy.summary.w.counts.Inaccuracy = 1;
+  const before = copy(legacy);
+  const reopened = await library.loadReview(saved.id);
+  assert.equal(reopened.bookmarks[0].note, 'Find the fork');
+  assert.deepEqual(reopened.result.summary, result.summary);
+  assert.equal(reopened.result.moves[0].explanation, result.moves[0].explanation);
+  assert.deepEqual(reopened.result.moves[0].tricky, result.moves[0].tricky);
+  assert.deepEqual(store.records.get(saved.id).result, before);
+});
+
 test('saved full reviews survive a library restart and returned objects cannot mutate storage', async () => {
   const store = memoryStore(), data = await fixture();
   const first = create(store, { now: () => 1000 });

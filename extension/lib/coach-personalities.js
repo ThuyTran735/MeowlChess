@@ -4,12 +4,12 @@ import { BABY_COACH, BABY_VOICE } from './coach-baby-personality.js';
 const profile = (value) => Object.freeze({ ...value, traits: Object.freeze(value.traits), suggestions: Object.freeze(value.suggestions) });
 
 export const COACHES = Object.freeze([
-  profile({ id: 'meowl', name: 'Meowl', description: 'A curious study buddy with a playful streak. Let’s find the idea together.', traits: ['Curious', 'Playful'], suggestions: ['Summarize this game', 'Show Brilliant and Great moves', 'What should I practice?', 'Explain this position'] }),
+  profile({ id: 'meowl', name: 'Meowl', description: 'A curious study buddy with a playful streak. Let’s find the idea together.', traits: ['Curious', 'Playful'], suggestions: ['Summarize this game', 'Show Brilliant, Great and Tricky moves', 'What should I practice?', 'Explain this position'] }),
   profile(BABY_COACH),
   profile({ id: 'owl', name: 'Professor Meowl', description: 'Evidence first, then a clear lesson to take away.', traits: ['Analytical', 'Methodical'], suggestions: ['Explain this position', 'What was the biggest mistake?', 'How were the phases?', 'Summarize this game'] }),
-  profile({ id: 'paws', name: 'Captain Paws', description: 'An upbeat captain who turns review into small challenges.', traits: ['Energetic', 'Playful'], suggestions: ['Next key moment', 'What should I practice?', 'Show Brilliant and Great moves', 'Summarize this game'] }),
+  profile({ id: 'paws', name: 'Captain Paws', description: 'An upbeat captain who turns review into small challenges.', traits: ['Energetic', 'Playful'], suggestions: ['Next key moment', 'What should I practice?', 'Show Brilliant, Great and Tricky moves', 'Summarize this game'] }),
   profile({ id: 'mellow', name: 'Mellow Meowl', description: 'A patient companion. No rush, no scolding.', traits: ['Patient', 'Reassuring'], suggestions: ['Summarize this game', 'Explain this position', 'What opening is this?', 'What should I practice?'] }),
-  profile({ id: 'scout', name: 'Scout Meowl', description: 'A curious detective: checks, captures, and the next clue.', traits: ['Curious', 'Tactical'], suggestions: ['Explain this position', 'Next key moment', 'What is the material?', 'Show Brilliant and Great moves'] }),
+  profile({ id: 'scout', name: 'Scout Meowl', description: 'A curious detective: checks, captures, and the next clue.', traits: ['Curious', 'Tactical'], suggestions: ['Explain this position', 'Next key moment', 'What is the material?', 'Show Brilliant, Great and Tricky moves'] }),
   profile(EVIL_COACH),
 ]);
 
@@ -122,6 +122,13 @@ const MOVE_TASKS = {
     mellow: 'Choose one thing the opening move changes. The full line can wait.',
     scout: 'Compare the two positions: development, central squares, and king safety are useful clues.',
   },
+  tricky: {
+    meowl: 'What reply would stop the trick? Try it on the board.',
+    owl: 'Compare the most tempting reply with the engine’s defense. What changes?',
+    paws: 'Switch sides for one turn and find a way through.',
+    mellow: 'Try one reply slowly and see whether the idea still works.',
+    scout: 'Test the reply that looks obvious first. Which threat does it leave open?',
+  },
   sacrifice: {
     meowl: 'I’d be tempted by that offer too. Follow the saved line and see what it answers.',
     owl: 'Identify the offered material, then trace the saved continuation before explaining the compensation.',
@@ -161,7 +168,7 @@ const ORDINARY_TASKS = {
 
 export function coachMoveTask(coach, { ply = 0, label, ending = false, inCheck = false, promotion = false, capture = false, castle = false, hasLine = false, hasReply = false, alternative = false } = {}) {
   coach = coachId(coach);
-  const situation = ending ? 'ending' : inCheck ? 'check' : promotion ? 'promotion' : capture ? 'capture' : castle ? 'castle'
+  const situation = ending ? 'ending' : label === 'Tricky' ? 'tricky' : inCheck ? 'check' : promotion ? 'promotion' : capture ? 'capture' : castle ? 'castle'
     : label === 'Book' ? 'book' : !hasLine ? 'missing' : !hasReply ? 'short' : label === 'Brilliant' ? 'sacrifice' : alternative ? 'alternative' : '';
   const voice = EXTRA_VOICES[coach];
   if (voice) return situation ? voice.moveTasks[situation] : pick(voice.ordinaryTasks, ply);
@@ -208,6 +215,7 @@ const REACTIONS = {
   meowl: {
     Brilliant: ['Oh, that’s a lovely sacrifice to study.', 'A brilliant moment. Let’s see how the offer works.', 'This one deserves a closer look!'],
     Great: ['A great move to stop and study.', 'Nice find in this review. What made it important?', 'There’s a useful idea tucked into this move.'],
+    Tricky: ['Ooh, a little mischief.', 'My whiskers twitched at this one.', 'There’s a catch hiding here.'],
     Best: ['That’s a strong choice.', 'Nicely done. This agrees with the saved search.', 'A good moment to remember.'],
     Excellent: ['Nicely played.', 'Very little was given away here.', 'A solid choice to build on.'],
     Good: ['A reasonable choice.', 'This keeps things moving.', 'A steady step.'],
@@ -219,6 +227,7 @@ const REACTIONS = {
   owl: {
     Brilliant: ['The review identifies a sound sacrifice.', 'Examine the offered material and the verified continuation.', 'Brilliant in the saved review. The continuation is the evidence.'],
     Great: ['A critical choice in the saved review.', 'An important opportunity confirmed by the engine.', 'Great: study the alternative as well as the played move.'],
+    Tricky: ['Consider the cost of this threat.', 'Here the defender has a calculation to make.', 'A useful example of practical pressure.'],
     Best: ['The saved search ranks this move first.', 'Best in this review, at its recorded search depth.', 'This matches the top recorded candidate.'],
     Excellent: ['Very little estimated loss here.', 'Excellent: the recorded loss is small.', 'The assessment stays close to the engine’s preferred choice.'],
     Good: ['A playable move in this review.', 'Good: a reasonable move with a small estimated loss.', 'The saved assessment considers this a reasonable choice.'],
@@ -230,6 +239,7 @@ const REACTIONS = {
   paws: {
     Brilliant: ['That earns a wing salute!', 'Now that’s a move to bring back to training.', 'A brilliant stop on the route. Let’s inspect it.'],
     Great: ['A sharp find. Mark this checkpoint.', 'Great move! Time for a closer inspection.', 'A strong checkpoint in this review.'],
+    Tricky: ['Watch for a change of course!', 'Tricky waters ahead, crew.', 'Time for a defensive drill!'],
     Best: ['Right on course.', 'A neat piece of work.', 'This matches the engine’s first choice.'],
     Excellent: ['Looking sharp.', 'Steady hands on this one.', 'Excellent. Keep this idea in the training log.'],
     Good: ['Steady progress.', 'A reasonable step on the route.', 'Good. Let’s keep watching the replies.'],
@@ -241,6 +251,7 @@ const REACTIONS = {
   mellow: {
     Brilliant: ['A lovely moment to pause and appreciate.', 'There is a beautiful idea to explore here.', 'Brilliant in this review. Take time with the continuation.'],
     Great: ['An important move, worth a quiet look.', 'A thoughtful moment to study at our own pace.', 'Let’s pause and see why this stood out.'],
+    Tricky: ['Take a breath before replying.', 'An easy one to rush past.', 'This little twist deserves a pause.'],
     Best: ['A solid step.', 'This choice agrees with the engine review.', 'A calm moment to take in.'],
     Excellent: ['A nicely played move.', 'Very little was lost here.', 'This is a solid choice.'],
     Good: ['A steady, reasonable move.', 'There is room to explore, and this is a playable choice.', 'One steady step at a time.'],
@@ -252,6 +263,7 @@ const REACTIONS = {
   scout: {
     Brilliant: ['An offered piece is our first clue.', 'A sacrifice worth investigating. What does the reply allow?', 'Brilliant in the review. Follow the material offer.'],
     Great: ['An important clue in the saved review.', 'Why did this choice stand out? Let’s trace it.', 'A critical moment. Check the replies, not just the first move.'],
+    Tricky: ['A decoy, perhaps?', 'Here’s a clue worth chasing.', 'Time to check the obvious reply.'],
     Best: ['This candidate leads the saved search.', 'The first clue matches the engine’s choice.', 'A strong candidate. What does its reply reveal?'],
     Excellent: ['Very little lost opportunity in the review.', 'A sound candidate to compare with the preferred line.', 'Excellent in the saved review. Look at what follows.'],
     Good: ['A reasonable candidate.', 'This keeps reasonable chances in the review.', 'Good. Keep the opponent’s forcing replies in view.'],
@@ -266,6 +278,7 @@ const EXTRA_REACTIONS = {
   meowl: {
     Brilliant: ['That material offer caught my eye.', 'Ooh, a Brilliant to take apart together.'],
     Great: ['There’s something interesting to untangle here.', 'This one gets a curious head tilt.'],
+    Tricky: ['Sneaky paws at work!', 'I nearly pounced too soon.'],
     Best: ['A tidy choice for our little collection.', 'This is worth keeping in mind.'],
     Excellent: ['That’s a neat bit of play.', 'A little precision goes a long way.'],
     Good: ['A sensible idea to inspect.', 'Let’s see what this choice gives the other side.'],
@@ -277,6 +290,7 @@ const EXTRA_REACTIONS = {
   owl: {
     Brilliant: ['The label is Brilliant; the task is to explain its evidence.', 'A material offer that warrants a precise explanation.'],
     Great: ['Identify what distinguishes this choice from the alternatives.', 'An important decision in the saved assessment.'],
+    Tricky: ['The tactical idea is worth testing.', 'Examine the defender’s options here.'],
     Best: ['Best in the recorded assessment.', 'The review places this candidate first.'],
     Excellent: ['The saved comparison records almost no loss.', 'A close match to the preferred choice.'],
     Good: ['A reasonable choice in the saved assessment.', 'Inspect the continuation before adding a strategic explanation.'],
@@ -288,6 +302,7 @@ const EXTRA_REACTIONS = {
   paws: {
     Brilliant: ['A highlight for the captain’s log.', 'That deserves a closer inspection.'],
     Great: ['Mark this as a useful checkpoint.', 'A standout move for the next training round.'],
+    Tricky: ['A little ambush on the route.', 'All paws on deck for this one.'],
     Best: ['A strong checkpoint.', 'This choice stays on course.'],
     Excellent: ['Good work in the saved review.', 'An idea worth carrying into training.'],
     Good: ['A steady choice. Keep an eye on the reply.', 'A useful checkpoint for a quick drill.'],
@@ -299,6 +314,7 @@ const EXTRA_REACTIONS = {
   mellow: {
     Brilliant: ['A special moment to explore at an easy pace.', 'Let’s appreciate the idea, then understand it.'],
     Great: ['A useful moment to linger over.', 'We can give this important choice a little time.'],
+    Tricky: ['Let’s give the defender a moment.', 'There’s a surprise here if we hurry.'],
     Best: ['A reassuring choice in the saved review.', 'Let’s notice what worked here.'],
     Excellent: ['A careful choice to remember.', 'Something useful to build on.'],
     Good: ['A reasonable step in this position.', 'There is no need to rush past this choice.'],
@@ -310,6 +326,7 @@ const EXTRA_REACTIONS = {
   scout: {
     Brilliant: ['Trace the offered material and inspect the response.', 'The sacrifice is a clue to investigate carefully.'],
     Great: ['A standout clue. Inspect the reply that supports it.', 'Compare the candidates before explaining the label.'],
+    Tricky: ['Something’s tucked away in this position.', 'Look closely at the defender’s choices.'],
     Best: ['The evidence points to this recorded candidate.', 'Follow the first candidate and inspect the response.'],
     Excellent: ['Look at the reply that supports this assessment.', 'A close comparison worth examining.'],
     Good: ['A reasonable candidate; keep investigating the replies.', 'Check what changed before drawing a conclusion.'],

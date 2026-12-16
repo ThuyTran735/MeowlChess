@@ -1,5 +1,5 @@
 import { Chess } from '../vendor/chess.js';
-import { MOVE_LABELS } from './review.js';
+import { MOVE_LABELS, addSavedTrickyLabels } from './review.js';
 import { ACCURACY_VERSION, gameAccuracy } from './accuracy.js';
 import { importPgn, parseCompletedPgn, safeOriginalGameUrl } from './pgn.js';
 import { COACH_UNLOCK_RECORD_ID, COACH_REVIEW_UNLOCK_GOAL, initializedCoachMilestone, mergeCoachMilestone, coachUnlockProgress, coachGameMilestoneKey, notifyCoachUnlockProgress } from './coach-unlocks.js';
@@ -170,6 +170,16 @@ function validateEvaluation(value, fen, deep, candidate = false) {
     for (const entry of value.candidates) { validateEvaluation(entry, fen, deep, true); if (ranks.has(entry.rank)) invalid(); ranks.add(entry.rank); }
   }
 }
+function validTricky(move) {
+  const { baseLabel, probabilityLoss: loss, tricky } = move;
+  if (!plain(tricky) || !(loss >= .01 && loss < .08) || baseLabel !== (loss < .04 ? 'Good' : 'Inaccuracy')
+    || !text(tricky.replySan, 16) || !tricky.replySan) return false;
+  if (tricky.kind === 'mate-threat') return text(tricky.threatSan, 16) && tricky.threatSan.endsWith('#');
+  const targets = tricky.targets;
+  return Array.isArray(targets) && targets.every(square => typeof square === 'string' && /^[a-h][1-8]$/.test(square))
+    && new Set(targets).size === targets.length
+    && (tricky.kind === 'fork' && targets.length >= 2 && targets.length <= 8 || tricky.kind === 'sacrifice' && targets.length === 1);
+}
 function normalizeResult(input, parsed, deep = true) {
   const result = jsonCopy(input);
   if (!plain(result) || !Array.isArray(result.positions) || result.positions.length !== parsed.positions.length || !Array.isArray(result.moves) || result.moves.length !== parsed.moves.length
@@ -181,6 +191,7 @@ function normalizeResult(input, parsed, deep = true) {
     const actual = parsed.moves[index];
     if (!plain(move) || move.ply !== index + 1 || ['from', 'to', 'color', 'san', 'before', 'after'].some(key => move[key] !== actual[key]) || move.promotion !== actual.promotion
       || !LABELS.has(move.label) || !number(move.loss, 0, 2000000) || !number(move.probabilityLoss, 0, 1)
+      || (move.label === 'Tricky' && !validTricky(move))
       || !(move.label === 'Book' && move.accuracy === null || number(move.accuracy, 0, 100)) || !text(move.explanation, 4000)
       || !(move.bestSan == null || text(move.bestSan, 64)) || (move.isBook !== undefined && move.isBook !== (move.label === 'Book')) || (move.confirmed !== undefined && typeof move.confirmed !== 'boolean')
       || JSON.stringify(move.evalAfter) !== JSON.stringify(result.positions[index + 1])) invalid('The saved move list does not match this game.');
@@ -250,7 +261,10 @@ export async function validateLibraryBackupData(value) {
 export function createReviewLibrary({ store = createIndexedDBReviewStore(), analysisVersion = 'legacy', now = () => Date.now(), maxReviews = LIBRARY_LIMITS.maxReviews, maxBytes = LIBRARY_LIMITS.maxBytes } = {}) {
   if (!integer(maxReviews, 1, 10000) || !integer(maxBytes, 1, Number.MAX_SAFE_INTEGER) || !text(analysisVersion, 160) || !analysisVersion) throw new TypeError('Invalid library configuration.');
   const call = async (method, ...args) => { try { return await store[method](...args); } catch (error) { throw storageError(error); } };
-  const expose = record => ({ ...record, stale: record.analysis.analysisVersion !== analysisVersion });
+  const expose = record => {
+    if (record.analysis.analysisVersion === analysisVersion) addSavedTrickyLabels(record.result);
+    return { ...record, stale: record.analysis.analysisVersion !== analysisVersion };
+  };
   const summary = record => ({ id: record.id, game: record.game, analysis: record.analysis, opening: record.result.opening ? { name: record.result.opening.name, eco: record.result.opening.eco } : null, createdAt: record.createdAt, updatedAt: record.updatedAt, bookmarkCount: record.bookmarks.length, moveCount: record.result.moves.length, stale: record.analysis.analysisVersion !== analysisVersion });
   const capacity = records => {
     if (records.length > maxReviews) throw new LibraryError('limit', `Your library already has ${maxReviews} games. Delete a saved game before adding another. Bookmarked games are never removed automatically.`);
@@ -432,7 +446,9 @@ export function createReviewLibrary({ store = createIndexedDBReviewStore(), anal
     async listPracticePositions({ includeInaccuracies = false, limit = 500 } = {}) {
       if (!integer(limit, 1, 500)) invalid('Choose up to 500 practice positions.');
       const labels = new Set(includeInaccuracies ? ['Mistake', 'Blunder', 'Inaccuracy'] : ['Mistake', 'Blunder']);
-      return (await validRecords()).filter(record => !record.invalid).sort((a, b) => b.updatedAt - a.updatedAt).flatMap(record => record.result.moves.filter(move => labels.has(move.label)).map(move => ({ reviewId: record.id, ply: move.ply, game: record.game, label: move.label, createdAt: record.createdAt, stale: record.analysis.analysisVersion !== analysisVersion }))).slice(0, limit);
+      return (await validRecords()).filter(record => !record.invalid).sort((a, b) => b.updatedAt - a.updatedAt).flatMap(record =>
+        record.result.moves.filter(move => labels.has(move.label === 'Tricky' ? move.baseLabel : move.label))
+          .map(move => ({ reviewId: record.id, ply: move.ply, game: record.game, label: move.label, createdAt: record.createdAt, stale: record.analysis.analysisVersion !== analysisVersion }))).slice(0, limit);
     },
     async close() { if (store.close) await call('close'); },
   };

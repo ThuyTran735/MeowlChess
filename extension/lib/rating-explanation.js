@@ -1,6 +1,7 @@
 import { Chess } from '../vendor/chess.js';
-import { expectedScore } from './review.js';
+import { expectedScore, recordedPlayerRating } from './review.js';
 import { classifyHighlight, sacrificeOffer } from './move-highlights.js';
+import { classifyTricky } from './tricky.js';
 import { createStudyLine, moveUci } from './study.js';
 import { parseCompletedPgn } from './pgn.js';
 import { explainConsequence } from './tactics.js';
@@ -9,6 +10,7 @@ import { createCoachText } from './coach-notation.js';
 const DEFINITIONS = Object.freeze({
   Brilliant: 'A material offer that the saved engine evidence judges sound.',
   Great: 'A critical choice or a strong tactical response supported by saved alternatives and a continuation.',
+  Tricky: 'A move that creates a fork, a mating threat or a sacrifice the engine’s first choice didn’t offer. Its original grade still counts toward accuracy.',
   Best: "The played move matched the engine's first choice at the saved search depth.",
   Excellent: 'Less than 1 percentage point of estimated chance loss.',
   Good: 'At least 1 but less than 4 percentage points of estimated chance loss.',
@@ -19,7 +21,7 @@ const DEFINITIONS = Object.freeze({
 });
 const RESULTS = new Set(['1-0', '0-1', '1/2-1/2']);
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
-const PIECES = { n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
+const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const sideName = color => color === 'w' ? 'White' : 'Black';
 const percentage = value => (value * 100).toFixed(1).replace(/\.0$/, '');
 const ordinaryLabel = loss => loss < .01 ? 'Excellent' : loss < .04 ? 'Good' : loss < .08 ? 'Inaccuracy' : loss < .2 ? 'Mistake' : 'Blunder';
@@ -80,6 +82,35 @@ function preferredMove(context, evaluation) {
   catch { return null; }
 }
 
+// Both the coach and the move dialog pass a replay-verified game and a SAN formatter.
+export function trickyReason(context, before, after, line, mention, rating = recordedPlayerRating(context.result.game.headers, context.move.color)) {
+  const { move, result, ply } = context;
+  if (move.label !== 'Tricky' || !['Good', 'Inaccuracy'].includes(move.baseLabel) || move.isBook
+    || !validEvaluation(before) || !validEvaluation(after)
+    || ordinaryLabel(expectedScore(before, move.color) - expectedScore(after, move.color)) !== move.baseLabel) return null;
+  const evidence = classifyTricky(move, before, after, { baseLabel: move.baseLabel, previousMove: result.moves[ply - 2], rating });
+  const saved = move.tricky;
+  // Use the legal position and verified engine reply, never unchecked text from a backup.
+  if (!evidence || evidence.kind !== saved?.kind || evidence.threatSan !== saved.threatSan
+    || evidence.replySan !== saved.replySan || !Array.isArray(saved.targets ?? [])
+    || (saved.targets?.length ?? 0) !== (evidence.targets?.length ?? 0)
+    || evidence.targets?.some((square, index) => saved.targets[index] !== square)) return null;
+  const position = new Chess(move.after);
+  const target = square => `${PIECES[position.get(square).type]} on ${square}`;
+  const played = mention(move);
+  let idea;
+  if (evidence.kind === 'fork') {
+    idea = `${played} forks the ${evidence.targets.map(target).join(' and the ')}.`;
+  } else if (evidence.kind === 'mate-threat') {
+    idea = `${played} threatens checkmate with ${mention({ san: evidence.threatSan, color: move.color })} if the opponent ignores it.`;
+  } else if (evidence.kind === 'sacrifice') {
+    idea = `${played} offers the ${target(evidence.targets[0])}. The opponent has to decide whether to take it.`;
+  } else return null;
+  const reply = line?.moves[0];
+  if (reply && reply.san === evidence.replySan) idea += ` The engine suggests ${mention(reply)} in reply.`;
+  return `${idea} The evaluation puts this move in the ${move.baseLabel} range.`;
+}
+
 /** Explain an existing saved grade; never regrade, search, or mutate the review.
  * Text has explicit SAN spans for renderCoachText; line moves retain SAN/color.
  * null means the selected move cannot be tied to a legal completed game.
@@ -120,6 +151,18 @@ export function explainMoveRating({ result, game, ply } = {}) {
   } else if (move.label === 'Best' && sameChoice) {
     reason = `${mention(move)} was the saved engine's first choice. Matching that choice earns Best even when the separate before-and-after searches differ slightly.`;
     evidence = 'verified';
+  } else if (move.label === 'Tricky') {
+    if (scoresValid && storedLossValid && choice && !sameChoice) {
+      const rating = recordedPlayerRating(result.game.headers, move.color);
+      const verified = trickyReason(context, before, after, line, mention, rating);
+      if (verified) {
+        reason = verified;
+        evidence = 'verified';
+        addFact(Number.isFinite(rating)
+          ? `MeowlChess considered ${sideName(move.color)}’s recorded rating of ${rating} when estimating how unusual this tactic was.`
+          : 'No player rating was recorded, so MeowlChess used its standard tactical criteria.');
+      }
+    }
   } else if (['Brilliant', 'Great'].includes(move.label)) {
     const fullLine = savedLine(context, ply, after, 'Saved continuation after this move', 200);
     const previousMove = result.moves[ply - 2], previousEvaluation = result.positions[ply - 2];

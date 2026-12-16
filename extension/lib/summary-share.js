@@ -5,7 +5,7 @@ import { getPhasePerformance } from './game-performance.js';
 const WIDTH = 1200, HEIGHT = 1200;
 const PRIVACY_KEY = 'shareHidePlayerNames';
 const COLORS = { text: '#f1f0e9', muted: '#aaa89d', line: '#45443d', green: '#81b64c' };
-const LABEL_COLORS = { Brilliant: '#26c2a3', Great: '#749bbf', Best: '#81b64c', Excellent: '#81b64c', Good: '#95b776', Book: '#d5a47d', Inaccuracy: '#f7c631', Mistake: '#ffa459', Blunder: '#fa412d' };
+const LABEL_COLORS = { Brilliant: '#26c2a3', Great: '#749bbf', Tricky: '#c394f5', Best: '#81b64c', Excellent: '#81b64c', Good: '#95b776', Book: '#d5a47d', Inaccuracy: '#f7c631', Mistake: '#ffa459', Blunder: '#fa412d' };
 const clean = (value, limit = 180) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit) : '';
 let assetPromise;
 
@@ -125,13 +125,14 @@ export async function renderSummaryImage({ game, result, analysis = {}, hidePlay
   text(ctx, 'White', 1015, 516, 18, COLORS.muted, 500, 'center');
   text(ctx, 'Black', 1110, 516, 18, COLORS.muted, 500, 'center');
   line(ctx, tableX, 548, tableWidth);
+  const rowHeight = Math.min(55, Math.floor((1081 - 565) / MOVE_LABELS.length));
   MOVE_LABELS.forEach((label, index) => {
-    const y = 565 + index * 55;
-    if (index % 2) rectangle(ctx, tableX - 10, y - 3, tableWidth + 10, 51, 7, '#ffffff04');
+    const y = 565 + index * rowHeight;
+    if (index % 2) rectangle(ctx, tableX - 10, y - 3, tableWidth + 10, rowHeight - 4, 7, '#ffffff04');
     image(ctx, artwork.icons[label], tableX, y + 1, 35);
     text(ctx, label, tableX + 51, y + 6, 22, COLORS.text, 500);
     for (const [color, x] of [['w', 1015], ['b', 1110]]) {
-      const value = count(result.summary[color].counts?.[label]);
+      const value = count(result.summary[color].counts?.[label] ?? 0);
       text(ctx, value, x, y + 4, 26, value === '0' || value === '—' ? COLORS.muted : LABEL_COLORS[label], value === '0' ? 400 : 650, 'center');
     }
   });

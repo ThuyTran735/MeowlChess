@@ -3,7 +3,7 @@
   --bg: #211f1d; --panel: #2c2b27; --panel-soft: #36352f; --line: #ffffff12;
   --text: #f1f0e9; --muted: #aba99e; --green: #81b64c;
   --light-square: #ebecd0; --dark-square: #739552;
-  --brilliant: #26c2a3; --great: #749bbf; --best: #81b64c; --excellent: #81b64c;
+  --brilliant: #26c2a3; --great: #749bbf; --tricky: #c394f5; --best: #81b64c; --excellent: #81b64c;
   --good: #95b776; --book: #d5a47d; --inaccuracy: #f7c631; --mistake: #ffa459; --blunder: #fa412d;
   --board-column-width: clamp(360px, calc(100dvh - 300px), 668px);
 }
@@ -79,6 +79,8 @@ html[data-board-size="custom"] .board { max-width: var(--board-size); min-width:
 .square.rated-brilliant.dark { background: #4bad8b; }
 .square.rated-great.light { background: #a9c7df; }
 .square.rated-great.dark { background: #668fa9; }
+.square.rated-tricky.light { background: #dbc3f3; }
+.square.rated-tricky.dark { background: #a27bc5; }
 .square.rated-blunder.light { background: #f5a79b; }
 .square.rated-blunder.dark { background: #d8765e; }
 .square.rated-mistake.light { background: #f5c596; }
@@ -226,6 +228,7 @@ progress::-webkit-progress-value { background: var(--green); }
 .classification-count .move-badge { width: 24px; height: 24px; }
 .classification-count.brilliant { --rating-color: var(--brilliant); }
 .classification-count.great { --rating-color: var(--great); }
+.classification-count.tricky { --rating-color: var(--tricky); }
 .classification-count.best, .classification-count.excellent { --rating-color: var(--best); }
 .classification-count.good { --rating-color: var(--good); }
 .classification-count.book { --rating-color: var(--book); }

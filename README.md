@@ -13,7 +13,7 @@
   </p>
 </div>
 
-**Version 1.17.0** · [Release notes](https://github.com/ThuyTran735/MeowlChess/releases/tag/v1.17.0) · [Release history](https://github.com/ThuyTran735/MeowlChess/releases)
+**Version 1.18.0** · [Release notes](https://github.com/ThuyTran735/MeowlChess/releases/tag/v1.18.0) · [Release history](https://github.com/ThuyTran735/MeowlChess/releases)
 
 > Your game, explained. Follow the turning points, explore engine suggestions, and study with an animated Meowl coach—all on your own device.
 
@@ -309,7 +309,7 @@ Under **Focus on**, choose **Me**, **Opponent**, **Both players**, **White**, or
 - “What opening was this?”
 - “What should I practice?”
 
-Ask **“Show Brilliant and Great moves”**, **“How many brilliants did White play?”**, or **“Show Black's mistakes”** to search the whole reviewed game. The coach recognizes every move rating, shows the actual matching labels and counts, and links to those moves. Asking why a specific move received its rating still explains that exact move. It reports the saved review's labels without inventing new awards.
+Ask **“Show Tricky moves”**, **“How many brilliants did White play?”**, or **“Show Black's mistakes”** to search the whole reviewed game. The coach shows the matching labels and counts and links to those moves. Ask why a move was Tricky to see the threat and how the opponent could respond.
 
 The coach follows the position displayed on the board. **Ask about this move** beside the Meowl opens the conversation for that position. **Explain this position** gives a brief account of the side to move, the saved evaluation, and a legal continuation. **Next key moment** finds the next saved highlight or mistake for your selected side. Move links in its answers take you to that moment while keeping the conversation open. On a game website, **Ask coach** opens that saved game's Coach tab in the full review.
 
@@ -380,6 +380,7 @@ Phase grades use mean non-Book expected-score loss with the same Excellent / Goo
 | --- | --- |
 | Brilliant | A sound piece or exchange sacrifice supported by deeper analysis and a legal material-gaining capture for the opponent. |
 | Great | A critical choice, or a best or nearly best continuation that converts an opponent's error into a verified tactical gain. |
+| Tricky !? | A Good move or an Inaccuracy that poses a surprising tactical problem through a fork, sacrifice, or mate threat. |
 | Best | The engine's preferred move. |
 | Excellent | Almost no estimated loss. |
 | Good | Little estimated loss. |
@@ -387,6 +388,17 @@ Phase grades use mean non-Book expected-score loss with the same Excellent / Goo
 | Inaccuracy | A small reduction in estimated chances. |
 | Mistake | A significant reduction in estimated chances. |
 | Blunder | A large reduction in estimated chances. |
+
+**What makes a move Tricky?** Select a purple **!?** count in the review and open **Why Tricky?** to see the idea and the engine's suggested reply. MeowlChess checks whether the engine's first choice creates the same kind of threat and skips retreats and routine recaptures. The move counts once as Tricky and keeps its original accuracy score.
+
+[Chess.com describes Tricky](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) in terms of how unusual a move is at the player's rating. MeowlChess estimates this locally from the position and the game's recorded WhiteElo or BlackElo. These are MeowlChess's own rules, so individual labels can differ.
+
+- Below 1200, an undefended pawn offer that attacks a piece can qualify.
+- At 1800 and above, a simple fork or a direct mate threat needs another clue, such as a narrow defense.
+- At 2200 and above, a small sacrifice also needs stronger evidence.
+- Games without a usable rating follow the same rules as the 1200–1799 range.
+
+Compatible saved reviews use their stored engine lines when reopened, even with **Recheck highlights** off. You can still practice a Tricky move that scored as an Inaccuracy.
 
 With **Recheck highlights** enabled, every review speed checks a bounded set of likely standout moves more deeply, including Fast mode. The highlight pass uses at least two seconds per checked position to reduce unstable labels from the quick scan, with at most eight candidate moves. Turning it off skips this extra pass; Brilliant and Great can still appear when the normal search supplies enough evidence. Brilliant and Great require depth 12 or greater in the relevant positions and stable evaluations. Brilliant considers legal captures and recaptures, including exchange sacrifices and offers that the engine declines. A recapture can qualify when the recapturing piece itself is offered at a net material loss; ordinary equal trades do not qualify.
 

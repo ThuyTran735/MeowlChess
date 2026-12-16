@@ -213,6 +213,11 @@ try {
   };
   await assertTab('overview');
   await ratingsTab.click(); await assertTab('ratings');
+  const trickyRow = frame.locator('#summary-counts .count-row.tricky');
+  assert.deepEqual(await trickyRow.locator('strong').allTextContents(), ['0', '0']);
+  const trickyIcon = trickyRow.locator('img');
+  assert.equal(await trickyIcon.getAttribute('src'), 'move-icons/tricky.svg');
+  assert(await trickyIcon.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
   await page.keyboard.press('ArrowLeft'); await assertTab('overview');
   await page.keyboard.press('ArrowRight'); await assertTab('ratings');
   await page.keyboard.press('Home'); await assertTab('overview');
