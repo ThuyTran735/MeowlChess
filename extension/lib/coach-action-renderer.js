@@ -1,108 +1,14 @@
-import { createRigidParts, drawRigidBody, drawRigidHead } from './coach-rigid-parts.js';
-import { drawCoachGlasses, drawCoachBook } from './coach-accessories.js';
+import { drawCoachBook } from './coach-accessories.js';
 import { resolveCoachWingPose, coachWingGrip, coachBookCarryOffset, coachMugCarryOffset } from './coach-wing-kinematics.js';
-import { createCoachEyes, drawCoachEyes, drawCoachMouth } from './coach-eye-renderer.js';
-import { createCoachBodyBacking } from './coach-body-backing.js';
-import { drawCoachGarment } from './coach-garment-art.js';
-import { drawCoachPitchfork, resolveEvilPitchforkPose } from './coach-pitchfork.js';
-import { babyBodyFrame, babyHeadFrame, babyWingFrame, prepareBabyArtwork } from './coach-baby-art.js';
+import { drawCoachPitchfork, resolveEvilPitchforkPose, coachPitchforkSvg } from './coach-pitchfork.js';
+import { drawMeiMei } from './coach-meimei-art.js';
+import { drawAyeBruh } from './coach-ayebruh-art.js';
+import { drawCat } from './coach-cat-canvas.js';
+import { paintMeowlPart } from './coach-meowl-art.js';
+import { coachArtworkId } from './coach-portraits.js';
 
-const LEFT_WING = [[350,580],[468,580],[488,648],[501,743],[500,840],[477,929],[467,958],[419,961],[350,880]];
-const RIGHT_WING = [[777,578],[903,578],[912,918],[844,969],[819,953],[783,906],[759,836],[753,741],[761,668]];
-const COLLAR_WING = [[791,578],[903,578],[912,918],[844,969],[819,953],[783,906],[759,836],[753,741],[781,693],[800,664],[800,622]];
-
-function polygon(context, points) {
-  if(points===COLLAR_WING){
-    // Follow the collar with a curved interior cut so lifting the wing never
-    // exposes the old square step beside the Professor's lapel or scarf.
-    context.beginPath();context.moveTo(791,578);
-    for(const [x,y]of points.slice(1,9))context.lineTo(x,y);
-    context.quadraticCurveTo(783,700,794,672);
-    context.bezierCurveTo(802,650,798,606,791,578);context.closePath();return;
-  }
-  context.beginPath(); points.forEach(([x,y],index)=>index?context.lineTo(x,y):context.moveTo(x,y));context.closePath();
-}
-
-function canvas(document, width, height) {
-  const output=document.createElement('canvas');output.width=width;output.height=height;return output;
-}
-
-function wingParts(artwork, document, polygonPoints, bounds, elbow, gripLength=54) {
-  const painted=canvas(document,bounds.width,bounds.height),context=painted.getContext('2d');
-  context.translate(-bounds.x,-bounds.y);polygon(context,polygonPoints);context.clip();context.drawImage(artwork,0,0);
-  const upper=canvas(document,bounds.width,bounds.height),lower=canvas(document,bounds.width,bounds.height),grip=canvas(document,bounds.width,bounds.height);
-  const cut=elbow[1]-bounds.y;
-  for(const [layer,above] of [[upper,true],[lower,false]]) {
-    const mask=layer.getContext('2d');
-    // Feather the interior overlap; the source image still supplies the exact
-    // outer silhouette and its original inked feather tips.
-    mask.filter='blur(2px)';
-    mask.beginPath();
-    mask.rect(0,above?0:cut,bounds.width,above?cut:bounds.height-cut);
-    mask.ellipse(elbow[0]-bounds.x,cut,62,43,0,0,Math.PI*2);mask.fill();mask.filter='none';
-    mask.globalCompositeOperation='source-in';mask.drawImage(painted,0,0);
-  }
-  const tip=grip.getContext('2d');
-  tip.drawImage(painted,0,0);tip.globalCompositeOperation='destination-in';
-  const gripMask=tip.createLinearGradient(0,bounds.height-gripLength,0,bounds.height-gripLength+6);
-  gripMask.addColorStop(0,'transparent');gripMask.addColorStop(1,'#000');
-  tip.fillStyle=gripMask;tip.fillRect(0,0,bounds.width,bounds.height);
-  return { painted,upper,lower,grip,...bounds,elbow };
-}
-
-/** Cache fixed-size pieces of the approved drawing for rigid joint animation. */
-export function createCoachPuppet(image, document=globalThis.document, coachId='meowl') {
-  const artwork=canvas(document,image.naturalWidth,image.naturalHeight);artwork.getContext('2d').drawImage(image,0,0);
-  if(coachId==='baby')prepareBabyArtwork(artwork);
-  const rightOutline=['owl','mellow'].includes(coachId)?COLLAR_WING:RIGHT_WING;
-  const front=canvas(document,artwork.width,artwork.height),source=front.getContext('2d');
-  source.drawImage(artwork,0,0);source.globalCompositeOperation='destination-out';
-  // Clear the clip's antialiased fringe as well; retained wing-edge pixels
-  // would otherwise leave a faint dotted seam across the completed material.
-  source.lineWidth=1;
-  for(const outline of [LEFT_WING,rightOutline]) { polygon(source,outline);source.fill();source.stroke(); }
-  const backing=createCoachBodyBacking(artwork,document,coachId);
-  const torso=canvas(document,artwork.width,artwork.height),body=torso.getContext('2d');
-  body.drawImage(backing,0,0);
-  if(coachId!=='meowl'){
-    drawCoachGarment(body,coachId);
-    // Fabric follows the complete body, including its original soft exterior
-    // edge. A wider coat stroke must not grow a new outline during a blink.
-    body.globalCompositeOperation='destination-in';body.drawImage(artwork,0,0);
-    body.globalCompositeOperation='source-over';
-  }
-  body.drawImage(front,0,0);
-  const rigid=createRigidParts(artwork,document,torso,coachId);
-  return {
-    image:artwork,document,coachId,width:artwork.width,height:artwork.height,eyes:createCoachEyes(artwork,document,coachId),
-    rigid,
-    left:wingParts(artwork,document,LEFT_WING,{x:350,y:580,width:153,height:383},[455,785],coachId==='evil'?58:54),
-    right:wingParts(artwork,document,rightOutline,{x:753,y:578,width:159,height:391},[809,785]),
-  };
-}
-
-function drawWing(context, part, shoulder, angle=0, elbow=0) {
-  context.save();context.translate(...shoulder);context.rotate(angle);context.translate(-shoulder[0],-shoulder[1]);
-  if(Math.abs(elbow)<.001) context.drawImage(part.painted,part.x,part.y);
-  else {
-    // Upper feathers and tip rotate at two joints. Neither section is resized.
-    context.save();context.translate(...part.elbow);context.rotate(elbow);context.translate(-part.elbow[0],-part.elbow[1]);
-    context.drawImage(part.lower,part.x,part.y);context.restore();
-    context.drawImage(part.upper,part.x,part.y);
-  }
-  context.restore();
-}
-
-function drawGrip(context,part,shoulder,angle,elbow,strength=0) {
-  if(!(strength>.001))return;
-  context.save();context.globalAlpha*=strength;
-  context.translate(...shoulder);context.rotate(angle);context.translate(-shoulder[0],-shoulder[1]);
-  context.translate(...part.elbow);context.rotate(elbow);context.translate(-part.elbow[0],-part.elbow[1]);
-  context.drawImage(part.grip,part.x,part.y);context.restore();
-}
-
-function book(context,amount=0,page=0) {
-  drawCoachBook(context,amount,page);
+export function createCoachPuppet(_image,_document,coachId='meowl') {
+  return {coachId:coachArtworkId(coachId),width:1254,height:1254};
 }
 
 function feather(context,pose) {
@@ -142,7 +48,7 @@ function drawMug(context,pose) {
   context.restore();
 }
 
-function drawMagnifier(context,puppet,pose) {
+function drawMagnifier(context,pose) {
   if(!(pose.magnifier>.01))return;
   const tip=coachWingGrip(pose,'right');
   context.save();context.globalAlpha=pose.magnifier;context.translate(...tip);context.rotate(pose.glassAngle||0);
@@ -156,7 +62,7 @@ function drawMagnifier(context,puppet,pose) {
   context.restore();
 }
 
-function drawPennant(context,puppet,pose) {
+function drawPennant(context,pose) {
   if(!(pose.pennant>.01))return;
   const tip=coachWingGrip(pose,'left'),flutter=(pose.flagFlutter||0)*35;
   context.save();context.globalAlpha=pose.pennant;context.translate(...tip);context.lineJoin='round';context.lineCap='round';
@@ -170,58 +76,48 @@ function drawPennant(context,puppet,pose) {
   context.restore();
 }
 
-/** A character acts by moving separate, fixed-proportion body parts. */
-export function drawCoachPuppet(context,puppet,pose={}) {
-  const originalPose=pose;
-  pose=resolveCoachWingPose(pose,puppet.coachId);
-  const moving=Object.values(pose).some(value=>Number.isFinite(value)&&Math.abs(value)>.0001);
-  if(puppet.coachId==='baby') {
-    // Use the same composition even at rest, so the static portrait, blinking,
-    // talking and full-body actions share Baby's fixed juvenile proportions.
-    context.save();context.translate(pose.bodyX||0,pose.lift||0);
-    context.translate(626,1150);context.rotate(pose.tilt||0);context.translate(-626,-1150);
-    context.save();babyBodyFrame(context);drawRigidBody(context,puppet.rigid,pose);context.restore();
-    context.save();babyHeadFrame(context);
-    drawRigidHead(context,puppet.rigid,pose,()=>{
-      drawCoachEyes(context,puppet.eyes,pose.blink,pose.lookX,pose.lookY);
-      drawCoachMouth(context,puppet.eyes,pose.mouth);
-    });
-    context.restore();
-    context.save();babyWingFrame(context,'left');
-    drawWing(context,puppet.left,[468,624],pose.leftWing||0,-(pose.leftElbow||0));
-    context.restore();context.save();babyWingFrame(context,'right');
-    drawWing(context,puppet.right,[780,624],-(pose.rightWing||0),pose.rightElbow||0);
-    context.restore();context.restore();return;
+function props(context,id,original,pose) {
+  if(id==='owl' && pose.book>0) {
+    context.save(); context.translate(...coachBookCarryOffset(original,pose));
+    drawCoachBook(context,pose.book,pose.pageTurn); context.restore();
   }
-  if(puppet.coachId==='evil')pose=resolveEvilPitchforkPose(pose);
-  // The permanently held staff shares the same layered rest/action drawing.
-  // Avoid painting a second copy of the wing's antialiased edge at rest.
-  if(!moving&&puppet.coachId!=='evil') {
-    context.drawImage(puppet.image,0,0);
-    drawCoachEyes(context,puppet.eyes,0,0,0);drawCoachMouth(context,puppet.eyes,0);
-    if(puppet.coachId==='owl')drawCoachGlasses(context,0);return;
+  if(id==='mellow' && pose.mug>0) {
+    context.save(); context.translate(...coachMugCarryOffset(original,pose));
+    drawMug(context,pose); context.restore();
   }
-  context.save();context.translate(pose.bodyX||0,pose.lift||0);
-  context.translate(626,1150);context.rotate(pose.tilt||0);context.translate(-626,-1150);
-  drawRigidBody(context,puppet.rigid,pose);
-  drawRigidHead(context,puppet.rigid,pose,()=>{
-    drawCoachEyes(context,puppet.eyes,pose.blink,pose.lookX,pose.lookY);drawCoachMouth(context,puppet.eyes,pose.mouth);
-    if(puppet.coachId==='owl')drawCoachGlasses(context,pose.glasses||0);
-  });
-  drawWing(context,puppet.left,[468,624],pose.leftWing??pose.wing??0,-(pose.leftElbow||0));
-  drawWing(context,puppet.right,[780,624],-(pose.rightWing??pose.wing??0),pose.rightElbow||0);
-  if(puppet.coachId==='evil')drawCoachPitchfork(context,pose);
-  if(puppet.coachId==='owl'){
-    context.save();context.translate(...coachBookCarryOffset(originalPose,pose));
-    book(context,pose.book,pose.pageTurn);context.restore();
+  if(id==='scout') drawMagnifier(context,pose);
+  if(id==='paws') drawPennant(context,pose);
+}
+
+// A single layer can also be painted separately, in its own joint space.
+export function drawMeowlLayer(ctx,id,layer,pose={}) {
+  drawCat(ctx,pose,g=>paintMeowlPart(g,id,layer,pose),1254);
+}
+
+export function paintMeowl(g,id,source={},foreground=true) {
+  let pose=resolveCoachWingPose(source,id);
+  if(id==='evil') pose=resolveEvilPitchforkPose(pose);
+  g.begin(626+(pose.bodyX||0),1150+(pose.lift||0),pose.tilt||0);
+  g.begin(-626,-1150);
+  for(const layer of ['body','head','leftWing','rightWing']) paintMeowlPart(g,id,layer,pose);
+  if(id==='meowl') paintMeowlPart(g,id,'breast',pose);
+  if(id==='evil') g.layer(ctx=>drawCoachPitchfork(ctx,pose),()=>coachPitchforkSvg(pose));
+  else g.layer(ctx=>props(ctx,id,source,pose),()=>'');
+  if(foreground) for(const side of ['left','right']) {
+    const amount=pose[side+'Grip'];
+    if(!(amount>.001))continue;
+    // Cover only the near feathers, leaving the object visible on both sides.
+    g.begin(0,0);
+    g.layer(ctx=>{ctx.globalAlpha*=amount;},()=>'');
+    paintMeowlPart(g,id,side+'Grip',pose);
+    g.end();
   }
-  if(puppet.coachId==='mellow'){
-    context.save();context.translate(...coachMugCarryOffset(originalPose,pose));
-    drawMug(context,pose);context.restore();
-  }
-  if(puppet.coachId==='scout')drawMagnifier(context,puppet,pose);
-  if(puppet.coachId==='paws')drawPennant(context,puppet,pose);
-  drawGrip(context,puppet.left,[468,624],pose.leftWing||0,-(pose.leftElbow||0),pose.leftGrip);
-  drawGrip(context,puppet.right,[780,624],-(pose.rightWing||0),pose.rightElbow||0,pose.rightGrip);
-  context.restore();feather(context,pose);
+  g.end();g.end();
+  if(pose.feather>.01) g.layer(ctx=>feather(ctx,pose),()=>'');
+}
+
+export function drawCoachPuppet(context,puppet,pose={},foreground=true) {
+  if(puppet.coachId==='meimei') return drawMeiMei(context,pose);
+  if(puppet.coachId==='ayebruh') return drawAyeBruh(context,pose);
+  drawCat(context,pose,g=>paintMeowl(g,puppet.coachId,pose,foreground),1254);
 }

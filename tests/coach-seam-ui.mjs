@@ -16,7 +16,8 @@ const ids=['meowl','owl','paws','mellow','scout','evil'],images=[],originals=[],
 async function image(url){const value=new Image();value.src=url;await value.decode();return value;}
 for(const id of ids){
  const url=coachPuppetUrl(id),source=await(await fetch(url)).text();
- const oldSource=source.replace('<rect y="250" width="1254" height="1004"/>','<rect y="282" width="1254" height="972"/>');
+ // Negative control with the former one-unit horizontal gap across the brow.
+ const oldSource=source.replace(/<svg[^>]*>/,tag=>tag+'<clipPath id="seam"><path d="M0 0H1254V282H0Z M0 283H1254V1254H0Z"/></clipPath><g clip-path="url(#seam)">').replace('</svg>','</g></svg>');
  const old=await image('data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(oldSource))));
  const current=await image(url);images.push(current);originals.push(old);puppets.push(createCoachPuppet(current,document,id));oldPuppets.push(createCoachPuppet(old,document,id));
 }
@@ -41,19 +42,19 @@ function minimumBand(canvas,pose={}){
 }
 window.seam={
  inspect(){
-  const cases=[];for(let index=0;index<5;index++)for(const size of [32,64,128,192,260,560])for(const [poseIndex,pose]of poses.entries()){
+  const cases=[];for(let index=0;index<6;index++)for(const size of [32,64,128,192,260,560])for(const [poseIndex,pose]of poses.entries()){
    const value=render(index,size,pose),old=render(index,size,pose,true),current=minimumBand(value,pose),before=minimumBand(old,pose);
    cases.push({id:ids[index],size,pose:poseIndex,current,before});
   }
-  const staticCases=[];for(let index=0;index<5;index++)for(const size of [32,64,128,192,260,560])staticCases.push({id:ids[index],size,current:minimumBand(render(index,size,{},false,true)),before:minimumBand(render(index,size,{},true,true))});
+  const staticCases=[];for(let index=0;index<6;index++)for(const size of [32,64,128,192,260,560])staticCases.push({id:ids[index],size,current:minimumBand(render(index,size,{},false,true)),before:minimumBand(render(index,size,{},true,true))});
   return{cases,staticCases};
  },
  crown(){const value=render(0,1254,{}),ctx=value.getContext('2d');return[[610,145],[630,185],[670,175]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);},
  contact(){
-  const sheet=document.createElement('canvas');sheet.width=1500;sheet.height=1140;const ctx=sheet.getContext('2d');ctx.fillStyle='#24231f';ctx.fillRect(0,0,1500,1140);
-  for(let row=0;row<4;row++)for(let index=0;index<5;index++){
-   const old=row<2,pose=poses[row%2?4:0],rendered=render(index,260,pose,old,row%2===0),x=index*300,y=row*285;
-   ctx.fillStyle='#f1eee5';ctx.font='600 16px system-ui';ctx.fillText(ids[index]+' · '+(old?'before':'fixed')+(row%2?' moving':' still'),x+12,y+24);
+  const sheet=document.createElement('canvas');sheet.width=1800;sheet.height=1140;const ctx=sheet.getContext('2d');ctx.fillStyle='#24231f';ctx.fillRect(0,0,1500,1140);
+  for(let row=0;row<4;row++)for(let index=0;index<6;index++){
+   const old=row===0,pose=poses[row%2?4:0],rendered=render(index,260,pose,old,row%2===0),x=index*300,y=row*285;
+   ctx.fillStyle='#f1eee5';ctx.font='600 16px system-ui';ctx.fillText(ids[index]+' · '+(old?'seam control':'vector')+(row%2?' moving':' still'),x+12,y+24);
    ctx.drawImage(rendered,390*260/1254,65*260/1254,480*260/1254,405*260/1254,x+14,y+42,272,230);
   }
   return sheet.toDataURL('image/png').split(',')[1];
@@ -68,5 +69,5 @@ try{
  const result=await page.evaluate(()=>window.seam.inspect());await mkdir(join(root,'test-results'),{recursive:true});await writeFile(join(root,'test-results/MeowlChess-coach-forehead-checks.json'),JSON.stringify(result,null,2));await writeFile(join(root,'test-results/MeowlChess-coach-forehead-before-after.png'),Buffer.from(await page.evaluate(()=>window.seam.contact()),'base64'));
  console.log(JSON.stringify({motionMin:Math.min(...result.cases.map(x=>x.current)),oldMotionMin:Math.min(...result.cases.map(x=>x.before)),staticMin:Math.min(...result.staticCases.map(x=>x.current)),oldStaticMin:Math.min(...result.staticCases.map(x=>x.before))}));
  for(const item of [...result.cases,...result.staticCases])assert(item.current>=245,`${item.id} at${item.size}px, pose${item.pose??'static'} has an opaque forehead: ${item.current}`);
- assert(result.staticCases.some(item=>item.before<230),'The regression reproduces the old clip seam.');assert((await page.evaluate(()=>window.seam.crown())).every(alpha=>alpha===0),'The regular Meowl remains uncrowned.');assert.deepEqual(errors,[]);console.log('Coach forehead stays opaque across six characters, six sizes, and head/ear movements.');
+ assert(result.staticCases.some(item=>item.before<230),'A missing strip of fur should trigger the seam detector.');assert((await page.evaluate(()=>window.seam.crown())).every(alpha=>alpha===0),'The regular Meowl remains uncrowned.');assert.deepEqual(errors,[]);console.log('Coach forehead stays opaque across six characters, six sizes, and head/ear movements.');
 }finally{await closeTestContext(context,profile,profilePrefix);if(dirname(bundle)===temporaryRoot&&basename(bundle).startsWith(bundlePrefix))await rm(bundle,{recursive:true,force:true,maxRetries:3});}

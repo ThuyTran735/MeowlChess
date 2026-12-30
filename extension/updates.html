@@ -8,7 +8,7 @@
 <body>
   <header><a class="brand" href="review.html"><img src="icons/icon48.png" width="36" height="36" alt="">Meowl<span>Chess</span></a><a href="review.html">Open review →</a></header>
   <main>
-    <div class="page-heading"><p class="eyebrow">MAKE YOURSELF AT HOME</p><h1>Updates &amp; backups</h1><p>Keep MeowlChess up to date. Take your study library with you.</p></div>
+    <div class="page-heading"><h1>Updates &amp; backups</h1><p>Check for a new version, back up your games, or restore your library on another computer.</p></div>
     <div class="cards">
       <section class="card" aria-labelledby="updates-heading">
         <div class="card-heading"><span class="section-number" aria-hidden="true">↗</span><h2 id="updates-heading">Your version</h2><span id="current-version" class="version"></span></div>
@@ -34,9 +34,21 @@
       <p id="install-kind">This folder installation needs a manual update. Keep the same folder and the same MeowlChess card in your browser.</p>
       <ol id="manual-guide">
         <li><div><h3>Save a backup</h3><p>Use <button class="text-button" id="guide-backup" type="button">Download backup</button> above for a copy of your library and preferences.</p></div></li>
-        <li><div><h3>Download and extract</h3><p>Get <a href="https://github.com/ThuyTran735/MeowlChess/releases/latest/download/MeowlChess.zip" target="_blank" rel="noopener noreferrer">MeowlChess.zip</a>, then choose <strong>Extract All…</strong> on Windows or double-click it on macOS.</p></div></li>
-        <li><div><h3>Replace the files in your existing folder</h3><p>Open the new <strong>extension</strong> folder and copy its contents into the <strong>extension</strong> folder you originally installed. Choose to replace existing files.</p><div class="folder-example"><span>Your existing folder</span><code>MeowlChess / extension / manifest.json</code></div><p class="muted small">The final folder directly contains manifest.json. Avoid making an extra extension / extension folder. Your browser's MeowlChess Details page may show its installed path.</p></div></li>
-        <li><div><h3>Reload, then refresh</h3><p>Open your browser's extensions page and click the circular <strong>Reload</strong> button on your existing MeowlChess card. Then refresh Chess.com or Lichess and reopen your review tab.</p><div class="browser-row"><label for="browser">Browser</label><select id="browser"><option value="brave">Brave</option><option value="chrome">Chrome</option><option value="edge">Edge</option></select><code id="extensions-address">brave://extensions</code><button id="copy-address" type="button">Copy address</button></div><p id="copy-status" class="muted small" role="status">Paste this address into the address bar of that browser.</p></div></li>
+        <li><div><h3>Download and extract</h3><p>Get <a href="https://github.com/ThuyTran735/MeowlChess/releases/latest/download/MeowlChess.zip" target="_blank" rel="noopener noreferrer">MeowlChess.zip</a>, then choose <strong>Extract All…</strong> on Windows or double-click it on macOS.</p>
+          <details class="guide-image"><summary>See Extract all in Windows</summary>
+            <img src="guide/MeowlChess-extract.png" width="618" height="121" alt="MeowlChess.zip selected in File Explorer with Extract all on the toolbar">
+          </details>
+        </div></li>
+        <li><div><h3>Replace the files in your existing folder</h3><p>Open the new <strong>extension</strong> folder and copy its contents into the <strong>extension</strong> folder you originally installed. Choose to replace existing files.</p><div class="folder-example"><span>Your existing folder</span><code>MeowlChess / extension / manifest.json</code></div><p class="muted small">The final folder directly contains manifest.json. Avoid making an extra extension / extension folder. Your browser's MeowlChess Details page may show its installed path.</p>
+          <details class="guide-image"><summary>See which folder to open</summary>
+            <img src="guide/MeowlChess-folder.png" width="618" height="181" alt="Open the highlighted extension folder to copy the files inside it">
+          </details>
+        </div></li>
+        <li><div><h3>Reload, then refresh</h3><p>Open your browser's extensions page and click the circular <strong>Reload</strong> button on your existing MeowlChess card. Then refresh Chess.com or Lichess and reopen your review tab.</p><div class="browser-row"><label for="browser">Browser</label><select id="browser"><option value="brave">Brave</option><option value="chrome">Chrome</option><option value="edge">Edge</option></select><code id="extensions-address">brave://extensions</code><button id="copy-address" type="button">Copy address</button></div><p id="copy-status" class="muted small" role="status">Paste this address into the address bar of that browser.</p>
+          <details class="guide-image"><summary>Find Reload in Brave</summary>
+            <img src="guide/MeowlChess-installed.png" width="500" height="241" alt="The circular Reload arrow is immediately left of the enabled switch">
+          </details>
+        </div></li>
       </ol>
       <p class="preserve-note"><strong>Keep MeowlChess installed.</strong> Reloading keeps saved data. Removing the extension can erase it.</p>
       <p class="muted small">A store installation will receive browser-managed updates. This screen does not install updates or reload your tabs automatically.</p>

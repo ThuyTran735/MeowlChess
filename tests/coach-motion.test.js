@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { coachPoseAt, COACH_REACTION_DURATIONS } from '../extension/lib/coach-puppet.js';
+import { paintMeowlPart } from '../extension/lib/coach-meowl-art.js';
 import { coachArtworkId, coachPortraitUrl, coachPuppetUrl } from '../extension/lib/coach-portraits.js';
+import { COACH_ANIMATION_LABELS } from '../extension/lib/coach-repertoire.js';
+import { coachSoundKind } from '../extension/lib/coach-sound-profiles.js';
 import { readFile } from 'node:fs/promises';
 
 test('all coach reactions have finite bounded poses and settle to the original portrait', () => {
@@ -53,23 +56,87 @@ test('Great has a grounded single-wing acknowledgment distinct from Best and Bri
   assert.notDeepEqual(great, coachPoseAt('brilliant', 440));
 });
 
-test('every coach has a local portrait and a clean animation base for its shared face', async () => {
-  const ids = ['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil'];
-  const portraits = ids.map(coachPortraitUrl);
-  assert.equal(new Set(portraits).size, 6);
+test('Tricky has 27 distinct physical performances and keeps the eyes open on the reveal', () => {
+  const actions = new Set(), names = new Set();
+  const sample = (kind, coach, take) => Array.from({ length: 101 }, (_, tick) =>
+    coachPoseAt(kind, COACH_REACTION_DURATIONS[kind] * tick / 100, coach, take));
+  const physical = poses => JSON.stringify(poses.map(pose =>
+    ['leftWing','rightWing','leftElbow','rightElbow','leftStep','rightStep','book','pennant','mug','magnifier','feather','tail']
+      .map(key => Math.round((pose[key] || 0) * 100))));
+  for (const [coach, labels] of Object.entries(COACH_ANIMATION_LABELS.tricky)) {
+    const curious = [0,1,2].map(take => physical(sample('curious', coach, take)));
+    for (const [take, name] of labels.entries()) {
+      const poses = sample('tricky', coach, take);
+      const action = physical(poses);
+      assert(!curious.includes(action), name);
+      actions.add(action); names.add(name);
+      if (take === 0) {
+        const reveal = poses.reduce((a,b) => (a.mouth ?? 0) > (b.mouth ?? 0) ? a : b);
+        assert(reveal.mouth > .3 && reveal.blink === 0, name);
+      }
+    }
+  }
+  assert.equal(actions.size, 27); assert.equal(names.size, 27);
+  assert.equal(coachSoundKind('tricky'), 'curious');
+});
+
+test('every coach has a local vector portrait shared with its resting animation', async () => {
+  const ids = ['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby', 'meimei', 'ayebruh'];
+  const portraits = ids.map(id => coachPortraitUrl(id));
+  assert.equal(new Set(portraits).size, ids.length);
   for (const id of ids) {
     assert.equal(coachArtworkId(id), id);
-    const svg = await readFile(new URL(coachPortraitUrl(id)), 'utf8');
+    assert(coachPortraitUrl(id).endsWith(`MeowlChess-coach-${id}.svg`));
+    assert.equal(coachPuppetUrl(id), coachPortraitUrl(id));
+    const svg = await readFile(new URL(coachPuppetUrl(id)), 'utf8');
     assert.match(svg, /width="1254" height="1254"/);
-    assert.match(svg, /href="data:image\/png;base64,/);
-    assert(!/<script|<foreignObject|https?:\/\/(?!www\.w3\.org)/i.test(svg));
-    if(id==='evil')assert.match(svg, /data-render-source="coach-action-renderer"/);
-    else assert.match(svg, new RegExp(`id="face-${id}-`));
-    assert(coachPuppetUrl(id).endsWith(`MeowlChess-coach-${id}-base.svg`));
-    const base = await readFile(new URL(coachPuppetUrl(id)), 'utf8');
-    assert.match(base, /href="data:image\/png;base64,/);
-    assert(!base.includes(`id="face-${id}-`), 'The animated head must not retain a second static face.');
+    assert.match(svg, /<path\b/);
+    assert.doesNotMatch(svg, /<image\b|data:image|<script|<foreignObject|https?:\/\/(?!www\.w3\.org)/i);
   }
+  assert.notEqual(coachPortraitUrl('ayebruh', true), coachPuppetUrl('ayebruh'));
   assert.equal(coachPortraitUrl('unknown'), coachPortraitUrl('meowl'));
   assert.equal(coachPuppetUrl('unknown'), coachPuppetUrl('meowl'));
+});
+
+test('Meowl leans onto the supporting paw without sliding it sideways', () => {
+  function joint(part, pose) {
+    let pivot;
+    paintMeowlPart({
+      begin(x,y,angle=0) { pivot ??= {x:x+(pose.bodyX||0),y,angle}; },
+      end() {}, clip() {}, layer() {}, path() {}, ellipse() {},
+    }, 'meowl', part, pose);
+    return pivot;
+  }
+  for(const [support,moving,sign] of [['right','left',1],['left','right',-1]]) {
+    const pose={bodyX:sign*10,[moving+'Step']:18};
+    const planted=joint(support+'Foot',{});
+    assert.deepEqual(joint(support+'Foot',pose),planted);
+    assert(joint(moving+'Foot',pose).y < joint(moving+'Foot',{}).y);
+    const hip=joint('head',pose);
+    assert(hip.angle*sign>0,'The upper body shifts toward the planted paw');
+    for(const wing of ['leftWing','rightWing']) assert.deepEqual(joint(wing,pose),hip);
+  }
+});
+
+test('each Meowl carries its face colors through its torso, wings and gripping feathers', () => {
+  function fills(id, part) {
+    const colors = new Set();
+    const record = color => { if (color) colors.add(color); };
+    paintMeowlPart({
+      begin() {}, end() {}, clip() {}, layer() {},
+      path(_shape, color) { record(color); },
+      ellipse(_x, _y, _rx, _ry, color) { record(color); },
+    }, id, part, { leftWing: 1, rightWing: 1 });
+    return colors;
+  }
+  for (const id of ['meowl','baby','owl','paws','mellow','scout','evil']) {
+    const face = fills(id, 'head'), body = fills(id, 'body');
+    for (const color of body) assert(face.has(color), id + ' has an unmatched body color ' + color);
+    for (const side of ['left','right']) {
+      const wing = fills(id, side + 'Wing'), grip = fills(id, side + 'Grip');
+      // Base coat, highlight, tabby stripe and cream spots, plus a deeper feather shade.
+      assert([...wing].filter(color => body.has(color)).length >= 4, id + ' wing lost its coat colors');
+      for (const color of grip) assert(wing.has(color), id + ' grip changed color');
+    }
+  }
 });

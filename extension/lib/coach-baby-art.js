@@ -1,53 +1,20 @@
-// Infant anatomy is prepared once from the original painted fur and feathers.
-// The animation still moves rigid parts; it never stretches the character.
-export function babyBodyFrame(context) {
-  context.translate(626, 1150);
-  context.scale(.99, .54);
-  context.translate(-626, -1150);
-}
+import { COACH_WING_GEOMETRY } from './coach-wing-kinematics.js';
 
-export function babyHeadFrame(context) {
-  context.translate(626, 1150 + (535 - 1150) * .54);
-  context.scale(1.04, 1.09);
-  context.translate(-626, -535);
-}
+const torsoWidth=.99;
+export const BABY_PAW_WIDTH=.99/torsoWidth;
 
-export function babyWingFrame(context, side) {
-  const x = side === 'left' ? 468 : 780, y = 624;
-  context.translate(626 + (x - 626) * .99, 1150 + (y - 1150) * .54);
-  // Uniform scaling keeps the original feather shapes when wings are raised.
-  context.scale(.56, .56);
-  context.translate(-x, -y);
-}
-
-const smooth = value => { const t=Math.max(0,Math.min(1,value));return t*t*(3-2*t); };
-
-/** Short ears and fuller cheeks retain the source drawing's ink and grain. */
-export function prepareBabyArtwork(artwork) {
-  const context=artwork.getContext('2d',{willReadFrequently:true}),width=artwork.width;
-  const source=context.getImageData(0,0,width,artwork.height).data;
-  const left=350,top=70,patch=context.createImageData(570,450);
-  for(let y=top;y<top+patch.height;y++)for(let x=left;x<left+patch.width;x++){
-    // Broaden the cheek arc, returning to the shared neck boundary at y520.
-    const cheeks=1+.025*Math.sin(Math.PI*smooth((y-270)/250));
-    let sx=626+(x-626)/cheeks,sy=y;
-    if(y<270){
-      const outer=1-Math.exp(-(((sx-626)/80)**2)),shorten=.43*outer;
-      sy=(y-shorten*270)/(1-shorten);
-    }
-    // Short kitten muzzle: shrink the painted nose without repainting it.
-    const nose=smooth(1-Math.hypot((sx-605)/48,(sy-420)/25));
-    sx+=(sx-605)*.18*nose;sy+=(sy-420)*.15*nose;
-    const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
-    const samples=[[(iy*width+ix)*4,(1-fx)*(1-fy)],[(iy*width+ix+1)*4,fx*(1-fy)],
-      [((iy+1)*width+ix)*4,(1-fx)*fy],[((iy+1)*width+ix+1)*4,fx*fy]];
-    const out=((y-top)*patch.width+x-left)*4;
-    let alpha=0;for(const[p,weight]of samples)alpha+=(source[p+3]||0)*weight;
-    patch.data[out+3]=alpha;
-    if(alpha>0)for(let c=0;c<3;c++){
-      let channel=0;for(const[p,weight]of samples)channel+=(source[p+c]||0)*(source[p+3]||0)*weight;
-      patch.data[out+c]=channel/alpha;
-    }
+// Fixed, independent proportions preserve the kitten's head and paws when
+// it bends a wing. The feet share the hips' anchor, with a rounder toe.
+export function babyFrame(layer,side) {
+  if(layer==='head'||layer.endsWith('Ear')) return [626,535,626,1150+(535-1150)*.54,1.04,1.09];
+  if(layer.endsWith('Wing')||layer.endsWith('Grip')) {
+    const [x,y]=COACH_WING_GEOMETRY[side].shoulder;
+    return [x,y,626+(x-626)*1.035,1150+(y-1150)*.54,.59,.59];
   }
-  context.putImageData(patch,left,top);
+  return [626,1150,626,1150,torsoWidth,.54];
+}
+
+export function babyBodyFrame(context) {
+  const [x,y,tx,ty,sx,sy]=babyFrame('body');
+  context.translate(tx,ty);context.scale(sx,sy);context.translate(-x,-y);
 }

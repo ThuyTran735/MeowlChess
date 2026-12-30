@@ -154,8 +154,13 @@ function validateLine(line, fen, deep) {
   if (!Array.isArray(line) || line.length > 256 || line.some(move => typeof move !== 'string' || !UCI.test(move))) invalid('A saved engine line is invalid.');
   if (deep && line.length) {
     const chess = new Chess(fen);
-    try { for (const move of line) chess.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] }); }
-    catch { invalid('A saved engine line does not belong to this position.'); }
+    try {
+      for (const move of line) {
+        const played = chess.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
+        // chess.js ignores a promotion suffix when the move is not a promotion.
+        if (played.lan !== move) throw new Error('Invalid engine move');
+      }
+    } catch { invalid('A saved engine line does not belong to this position.'); }
   }
 }
 function validateEvaluation(value, fen, deep, candidate = false) {

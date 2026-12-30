@@ -52,16 +52,20 @@ try {
   await page.waitForFunction(() => window.fixtureReady);
   const update = patch => page.evaluate(patch => window.polish.update(patch), patch);
   const lastAnswer = page.locator('.coach-message[data-role="coach"]').last();
+  const openPicker = async () => {
+    if (!await page.locator('.coach-picker').evaluate(picker => picker.open)) await page.locator('.coach-picker-summary').click();
+  };
   stage = 'visual choices and keyboard';
-  assert.equal(await page.locator('.coach-choice').count(), 7);
+  await openPicker();
+  assert.equal(await page.locator('.coach-choice').count(), 9);
   assert.equal(await page.locator('.coach-select').isVisible(), false);
-  await poll(() => page.locator('.coach-choice-portrait').evaluateAll(images => images.every(image => image.complete && image.naturalWidth)), 'All seven portraits load');
-  assert.equal(new Set(await page.locator('.coach-choice-portrait').evaluateAll(images => images.map(image => image.src))).size, 7);
+  await poll(() => page.locator('.coach-choice-portrait').evaluateAll(images => images.every(image => image.complete && image.naturalWidth)), 'All nine portraits load');
+  assert.equal(new Set(await page.locator('.coach-choice-portrait').evaluateAll(images => images.map(image => image.src))).size, 9);
   await page.locator('.coach-choice[data-coach="meowl"]').focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('.coach-choice[aria-pressed="true"]').getAttribute('data-coach'), 'baby');
   await page.keyboard.press('End');
-  assert.equal(await page.locator('.coach-choice[aria-pressed="true"]').getAttribute('data-coach'), 'scout');
+  assert.equal(await page.locator('.coach-choice[aria-pressed="true"]').getAttribute('data-coach'), 'ayebruh');
   await page.keyboard.press('Home');
   assert.equal(await page.locator('.coach-choice[aria-pressed="true"]').getAttribute('data-coach'), 'meowl');
   assert.equal(await page.locator('.coach-choice[tabindex="0"]').count(), 2, 'The selected coach and locked unlock-information button are reachable by Tab.');
@@ -69,11 +73,14 @@ try {
   stage = 'distinct coaching styles and default prompts';
   const profiles = await page.evaluate(async () => (await import('./lib/coach.js')).COACHES);
   for (const profile of profiles.filter(profile => profile.id !== 'evil')) {
+    await openPicker();
     await page.locator(`.coach-choice[data-coach="${profile.id}"]`).click();
+    assert.equal(await page.locator('.coach-picker').evaluate(picker => picker.open), false);
     assert.equal(await page.locator('.coach-companion-personality').innerText(), profile.traits.join(' · '));
     assert.equal(await page.locator('.coach-description').innerText(), profile.description);
     assert.deepEqual(await page.locator('.coach-suggestion').evaluateAll(buttons => buttons.map(button => button.dataset.question)), [...profile.suggestions]);
   }
+  await openPicker();
   await page.locator('.coach-choice[data-coach="meowl"]').click();
   stage = 'quiet preferences and contextual actions';
   assert.equal(await page.locator('.coach-settings').evaluate(element => element.open), false);
@@ -97,7 +104,7 @@ try {
   await page.locator('.coach-position-action').click();
   assert.match(await lastAnswer.innerText(), /game|White|Black/);
   await update({ ply: 3 });
-  assert.match(await page.locator('.coach-context').innerText(), /Nf3/);
+  assert.equal(await page.locator('.coach-context .move-notation').getAttribute('data-san'), 'Nf3');
   assert(await page.locator('.coach-suggestion[data-question="Next key moment"]').isVisible());
   await page.locator('.coach-suggestion[data-question="Next key moment"]').click();
   await lastAnswer.locator('.coach-jump[data-ply="4"]').click();
@@ -115,6 +122,7 @@ try {
   assert.equal(await page.evaluate(() => window.polish.snapshot().opens), 1, 'A retained action cannot reveal practice hints.');
   await update({ blockedReason: '', active: true });
   stage = 'mobile layout';
+  await openPicker();
   await page.locator('.coach-settings-summary').click();
   await mkdir(join(root, 'test-results'), { recursive: true });
   for (const width of [1100, 768, 360, 320]) {

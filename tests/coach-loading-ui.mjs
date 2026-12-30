@@ -16,6 +16,11 @@ document.createElement=function(tag,...args){const node=create(tag,...args);if(t
 const nativeFrame=requestAnimationFrame.bind(window),nativeCancel=cancelAnimationFrame.bind(window),frames=new Set();
 window.requestAnimationFrame=callback=>{const id=nativeFrame(time=>{frames.delete(id);callback(time);});frames.add(id);return id;};
 window.cancelAnimationFrame=id=>{frames.delete(id);nativeCancel(id);};
+// The visible <img> and the animation now share a URL. Count only the
+// images created by the motion controller, even when the browser has a hit
+// in its decoded image cache and creates no resource-timing entry.
+const warmed=[],NativeImage=window.Image;
+window.Image=function(...args){const image=new NativeImage(...args);warmed.push(image);return image;};
 const motion=createCoachMotion({isEnabled:()=>enabled,isVisible:()=>visible});
 const image=document.querySelector('img');
 window.fixture={
@@ -23,7 +28,7 @@ window.fixture={
   react(id){return motion.react(image,{kind:'greeting',coachId:id});},
   voice(id){const started=performance.now();return motion.setVoice(image,{coachId:id,durationMs:250,getMouth:()=>.6,isPlaying:()=>performance.now()-started<250});},
   flags(a,b){enabled=a;visible=b;},
-  stats(){return {bases:performance.getEntriesByType('resource').filter(entry=>/coach-[a-z]+-base\\.svg/.test(entry.name)).map(entry=>entry.name.split('/').at(-1)),canvases:canvases.length,allocatedCanvasPixels:canvases.reduce((sum,node)=>sum+node.width*node.height,0),frames:frames.size};},
+  stats(){return {bases:warmed.map(asset=>asset.src.split('/').at(-1)),canvases:canvases.length,allocatedCanvasPixels:canvases.reduce((sum,node)=>sum+node.width*node.height,0),frames:frames.size};},
   stop(){motion.stop();},dispose(){motion.dispose();}
 };window.ready=true;
 </script>`;
@@ -59,9 +64,9 @@ try {
     assert.deepEqual((await page.evaluate(()=>fixture.stats())).bases,[],'Hidden coach does not warm a puppet.');
     await page.evaluate(()=>fixture.flags(true,true));
     assert.equal(await page.evaluate(()=>fixture.select('mellow')),true);
-    await page.waitForFunction(()=>fixture.stats().bases.length===1&&fixture.stats().canvases>0);
+    await page.waitForFunction(()=>fixture.stats().bases.length===1);
     const selected=await page.evaluate(()=>fixture.stats());
-    assert.deepEqual(selected.bases,['MeowlChess-coach-mellow-base.svg']);
+    assert.deepEqual(selected.bases,['MeowlChess-coach-mellow.svg']);
     console.log('Selected coach allocations:',JSON.stringify(selected));
     await page.evaluate(()=>fixture.select('mellow'));
     assert.equal(await page.evaluate(()=>fixture.react('mellow')),true);
@@ -76,7 +81,7 @@ try {
     await page.waitForFunction(()=>fixture.stats().bases.length===2);
     assert.equal(await page.evaluate(()=>fixture.react('evil')),true);
     await page.waitForFunction(()=>document.querySelector('.coach-actor[data-coach="evil"][data-sprite-active="true"] canvas'));
-    assert.deepEqual((await page.evaluate(()=>fixture.stats())).bases.sort(),['MeowlChess-coach-evil-base.svg','MeowlChess-coach-mellow-base.svg']);
+    assert.deepEqual((await page.evaluate(()=>fixture.stats())).bases.sort(),['MeowlChess-coach-evil.svg','MeowlChess-coach-mellow.svg']);
     await page.evaluate(()=>fixture.flags(false,true));
     await page.waitForFunction(()=>!document.querySelector('.coach-actor[data-reaction]'));
     assert.equal((await page.evaluate(()=>fixture.stats())).frames,0);

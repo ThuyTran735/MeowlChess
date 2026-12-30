@@ -12,7 +12,7 @@ const samples=(kind,take,count=81,coach='evil')=>Array.from({length:count},(_,in
 const peak=(poses,key)=>Math.max(...poses.map(pose=>pose[key]||0));
 
 test('Evil owns 40 named idle sequences and three takes of every reaction',()=>{
-  assert.equal(Object.keys(COACH_ANIMATION_LABELS).length,11);
+  assert.equal(Object.keys(COACH_ANIMATION_LABELS).length,12);
   for(const [kind,coaches] of Object.entries(COACH_ANIMATION_LABELS)){
     const count=kind==='idle'?40:3,labels=coaches.evil;
     assert.equal(labels.length,count);assert.equal(new Set(labels).size,count);

@@ -32,6 +32,7 @@ import {createCoachMotion} from './lib/coach-motion-probe.js';
 import {createCoachSounds} from './lib/coach-sounds.js';
 import {createCoachMouthEnvelope} from './lib/coach-mouth-envelope.js';
 import {COACH_MEOW_CLIPS} from './lib/coach-audio-clips.js';
+import {COACHES} from './lib/coach-personalities.js';
 import {coachPortraitUrl,coachPuppetUrl} from './lib/coach-portraits.js';
 import {createCoachPuppet,drawCoachPuppet} from './lib/coach-puppet.js';
 const image=document.querySelector('img'),motion=createCoachMotion();let sounds;
@@ -41,7 +42,7 @@ window.fixture={
  async envelopes(){
   const audio=new AudioContext(),puppets={},results=[];
   try{
-   for(const id of ['meowl','baby','owl','paws','mellow','scout','evil']){const source=new Image();source.src=coachPuppetUrl(id);await source.decode();puppets[id]=createCoachPuppet(source,document,id);}
+   for(const {id} of COACHES){const source=new Image();source.src=coachPuppetUrl(id);await source.decode();puppets[id]=createCoachPuppet(source,document,id);}
    for(const clip of COACH_MEOW_CLIPS){
     const response=await fetch(new URL('./sounds/coaches/'+clip.file,import.meta.url));if(!response.ok)throw Error('Missing '+clip.file);
     const buffer=await audio.decodeAudioData(await response.arrayBuffer()),envelope=createCoachMouthEnvelope(buffer,clip.sound),samples=[];
@@ -139,10 +140,11 @@ try {
     assert.equal(clip.quietFailures, 0, clip.id + ' closes through sustained quiet samples');
     if (clip.sound.includes('purr')) assert(clip.peak <= .42, clip.id + ' purr motion stays subtle');
   }
-  console.log('All45 recorded envelopes produce visible mouth pixels; quiet samples and purr ranges pass.');
-  stage = 'real playback on all seven coaches';
+  console.log(`All ${envelopes.length} recordings produce visible mouth movement and pass quiet sample and purr checks.`);
+  stage = 'real playback on every coach';
   const cases = [['meowl', 'meow-01'], ['owl', 'meow-11'], ['paws', 'meow-16'], ['scout', 'meow-24'], ['evil', 'meow-23'],
-    ['baby', 'meow-36'], ['baby', 'meow-37'], ['baby', 'meow-38'], ['baby', 'meow-44'], ['mellow', 'meow-39'], ['mellow', 'meow-40']];
+    ['baby', 'meow-36'], ['baby', 'meow-37'], ['baby', 'meow-38'], ['baby', 'meow-44'], ['mellow', 'meow-39'], ['mellow', 'meow-40'],
+    ['meimei', 'meow-15'], ['ayebruh', 'meow-31']];
   const playback = [];
   for (const [coach, clip] of cases) {
     assert.equal(await page.evaluate(({ coach, clip }) => fixture.play(coach, clip), { coach, clip }), true);
@@ -151,7 +153,7 @@ try {
     playback.push({ coach, clip, ...result });
     const frames = result.frames;
     assert(frames.filter(frame => frame.expected === undefined).every(frame => frame.mouth === 0), coach + ' stays closed while audio loads');
-    assert(frames.some(frame => frame.playing && frame.mouth > .04), coach + '/' + clip + ' opens during real playback');
+    assert(frames.some(frame => frame.coach === coach && frame.playing && frame.mouth > .04), coach + '/' + clip + ' opens during real playback');
     assert(result.pixels > 0, coach + '/' + clip + ' changes actual rendered mouth pixels');
     assert(frames.filter(frame => frame.playing && frame.expected !== undefined).every(frame => Math.abs(frame.mouth - frame.expected) < .001), coach + ' follows the recorded envelope');
     const ended = frames.findIndex((frame, index) => index > 0 && frames[index - 1].playing && !frame.playing);
@@ -163,7 +165,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 });
   assert.equal(await page.evaluate(() => frames.at(-1).mouth), 0, 'Stopping a purr closes the rendered mouth.');
   await writeFile(join(output, 'MeowlChess-all-mouth-playback.json'), JSON.stringify(playback, null, 2));
-  console.log('Seven coaches and11representative recordings follow real audio and close on end/stop.');
+  console.log(`All coaches follow playback across ${cases.length} recordings and close their mouths when the sound stops.`);
   await page.evaluate(() => fixture.dispose()); await page.close();
 
   stage = 'cold artwork and short real chirp through production view';

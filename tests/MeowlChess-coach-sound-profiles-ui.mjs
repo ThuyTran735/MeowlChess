@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join, dirname, basename } from 'node:path';
 import { chromium } from 'playwright-core';
 import { closeTestContext } from './ui-helpers.mjs';
+import { COACHES } from '../extension/lib/coach-personalities.js';
 
 const root = resolve(import.meta.dirname, '..'), temporary = resolve(tmpdir());
 const prefix = 'MeowlChess-sound-profile-', bundlePrefix = 'MeowlChess-sound-profile-source-';
@@ -63,7 +64,7 @@ export function createCoachSounds(options){
 }
 `;
 let context, page, stage = 'launch';
-const errors = [], external = [], roster = ['meowl', 'baby', 'owl', 'paws', 'mellow', 'scout', 'evil'];
+const errors = [], external = [];
 try {
   await cp(join(root, 'extension'), extension, { recursive: true });
   const view = await readFile(join(extension, 'lib/coach-view.js'), 'utf8');
@@ -117,22 +118,35 @@ try {
   assert.equal(await page.evaluate(() => nativeSources.length), 0);
   await page.locator('.coach-sound-toggle').check(); await volume(65);
   const descriptions = new Set();
-  for (const id of roster) {
+  for (const { id, name } of COACHES) {
     await choose(id);
     const description = await page.locator('.coach-sound-profile').innerText();
     assert.equal(description, await page.evaluate(id => fixture.profile(id), id)); descriptions.add(description);
-    assert.match(await page.locator('.coach-sound-preview').getAttribute('aria-label'), /Preview .+'s voice at this volume/);
+    assert.equal(await page.locator('.coach-sound-preview').getAttribute('aria-label'), `Preview ${name}'s voice at this volume`);
     const call = await playAnimation('greeting'); assert.equal(call.coach, id); await validSource(call);
   }
-  assert.equal(descriptions.size, roster.length, 'Every coach explains its distinct voice.');
+  assert.equal(descriptions.size, COACHES.length, 'Every coach explains its distinct voice.');
 
   stage = 'Great and encouragement keep their reaction banks';
-  for (const id of ['paws', 'baby']) {
+  for (const id of ['paws', 'baby', 'meimei', 'ayebruh']) {
     await choose(id);
     for (const kind of ['great', 'encourage']) {
       const call = await playAnimation(kind); assert.equal(call.kind, kind); assert.equal(call.coach, id); await validSource(call);
     }
   }
+  stage = 'Chíp’s signature rotates through real double calls';
+  const helloFiles = new Set();
+  const signatureBank = await page.evaluate(() => fixture.pool('ayebruh', 'signature'));
+  // The greeting preview above started the same shuffled bank. Allow it
+  // to finish before checking that the next rotation covers every call.
+  let previous;
+  for (let index = 0; index < 2 * signatureBank.length && helloFiles.size < signatureBank.length; index++) {
+    const call = await playAnimation('signature');
+    assert.equal(call.coach, 'ayebruh'); assert.equal(call.kind, 'signature'); await validSource(call);
+    assert.notEqual(call.source.file, previous); previous = call.source.file;
+    helloFiles.add(call.source.file);
+  }
+  assert.deepEqual(helloFiles, new Set(signatureBank));
   stage = 'mute, zero volume, hidden, inactive, and idle cancellation';
   await page.locator('.coach-sound-toggle').uncheck();
   assert.equal(await page.evaluate(() => latestPlayback.isPlaying()), false);
@@ -173,7 +187,7 @@ try {
   await writeFile(join(output, 'MeowlChess-coach-sound-profiles-ui.json'), JSON.stringify(results, null, 2));
   await page.evaluate(() => fixture.dispose());
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
-  console.log(JSON.stringify({ coaches: roster.length, realPlaybacks: results.playbacks.length, nativeSources: results.sources.length, decoded: decoded.length, descriptionCount: descriptions.size, silence: ['off', 'zero', 'hidden', 'inactive', 'idle'] }));
+  console.log(JSON.stringify({ coaches: COACHES.length, realPlaybacks: results.playbacks.length, nativeSources: results.sources.length, decoded: decoded.length, descriptionCount: descriptions.size, silence: ['off', 'zero', 'hidden', 'inactive', 'idle'] }));
 } catch (error) {
   console.error('Coach sound profile stage:', stage); throw error;
 } finally {

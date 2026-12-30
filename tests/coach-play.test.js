@@ -6,7 +6,7 @@ import { resolveEvilPitchforkPose, coachPitchforkTransform } from '../extension/
 test('each coach keeps a separate play sequence, without consecutive repeats', () => {
   const cycle = createCoachPlayCycle();
   const ids = Object.keys(COACH_PLAY_ACTIONS);
-  assert.equal(ids.length, 7);
+  assert.equal(ids.length, 9);
   for (const coach of ids) {
     const entries = Array.from({ length: 12 }, () => cycle.next(coach));
     assert.equal(new Set(entries.slice(0, 4).map(entry => entry.id)).size, 4);
@@ -38,7 +38,12 @@ test('all playful poses finish at rest and stay inside the rig without stretchin
       assert(Object.values(pose).every(Number.isFinite), `${action.id} finite`);
       for (const [key, [low, high]] of Object.entries(limits)) assert((pose[key] || 0) >= low && (pose[key] || 0) <= high, `${action.id}/${key}`);
       for (const key of ['winkLeft', 'winkRight', 'squash', 'bodyBend', 'breathe', 'blep', 'eyeSmile']) assert.equal(pose[key] || 0, 0);
-      assert.equal(pose.mouth, 0, 'Real playback owns the mouth; silent play must not speak.');
+      if (action.id === 'ayebruh-startle') {
+        const t = time / action.durationMs;
+        assert.equal(pose.mouth > 0, (t > .19 && t < .41) || (t > .45 && t < .71), 'The silent startle mimes two calls.');
+      } else {
+        assert.equal(pose.mouth, 0, 'Other play gestures only open the mouth during playback.');
+      }
     }
   }
 });
@@ -52,7 +57,7 @@ test('every action has an actual paired blink and connected head or gaze attenti
     assert(poses.some(pose => Math.abs(pose.lookX || 0) > .05 || Math.abs(pose.lookY || 0) > .05), `${action.id} attentive gaze`);
     fingerprints.add(JSON.stringify(poses));
   }
-  assert.equal(fingerprints.size, 28, 'Each coach/action has an individually authored timeline.');
+  assert.equal(fingerprints.size, 36, 'Each coach/action has an individually authored timeline.');
 });
 
 test('handheld props appear only once their carrying wings are raised', () => {

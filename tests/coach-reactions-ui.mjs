@@ -144,8 +144,21 @@ try {
   };
 
   if (labelsOnly) {
+    stage = 'Tricky preview and Looking closer cycle independently';
+    const choice = page.locator('.coach-animation-choice');
+    const preview = page.locator('.coach-animation-preview');
+    const names = await choice.locator('option[value="tricky"]').getAttribute('title');
+    assert.equal(names.split(' · ').length, 3);
+    assert.notEqual(names, await choice.locator('option[value="curious"]').getAttribute('title'));
+    for (const [kind, take] of [['tricky','0'], ['curious','0'], ['tricky','1'], ['tricky','2']]) {
+      await choice.selectOption(kind);
+      await preview.click();
+      await renderedPuppet();
+      assert.equal(await active(kind).first().getAttribute('data-variation'), take);
+      await delay(120);
+    }
     const expected = { Brilliant: [1, 2], Great: [3, 11], Tricky: [12], Best: [6], Excellent: [7], Good: [5], Book: [8], Inaccuracy: [9], Mistake: [4], Blunder: [10] };
-    const kinds = { Brilliant: 'brilliant', Great: 'great', Tricky: 'curious', Best: 'celebrate', Excellent: 'approve', Good: 'approve', Book: 'approve', Inaccuracy: 'encourage', Mistake: 'encourage', Blunder: 'encourage' };
+    const kinds = { Brilliant: 'brilliant', Great: 'great', Tricky: 'tricky', Best: 'celebrate', Excellent: 'approve', Good: 'approve', Book: 'approve', Inaccuracy: 'encourage', Mistake: 'encourage', Blunder: 'encourage' };
     const reply = () => page.locator('.coach-message[data-role="coach"]').last();
     const checkCategory = async (question, label, plies = expected[label]) => {
       await ask(question);

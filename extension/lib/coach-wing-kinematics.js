@@ -5,15 +5,31 @@ const blend=(from,to,amount)=>from+(to-from)*amount;
 const sideKey=side=>side==='right'||side===true?'right':'left';
 const point=(x,y)=>Object.freeze([x,y]);
 
-/** Original artwork joints. Their distances never change during an action. */
+// The five dressed Meowls and Baby share a narrower shoulder span.
+// Move each wing as a unit so the elbow, grip and primary stay aligned.
 export const COACH_WING_GEOMETRY=Object.freeze({
-  left:Object.freeze({shoulder:point(468,624),elbow:point(455,785),tip:point(442,955)}),
-  right:Object.freeze({shoulder:point(780,624),elbow:point(809,785),tip:point(844,962)}),
+  left:Object.freeze({shoulder:point(480,624),elbow:point(467,785),tip:point(454,955)}),
+  right:Object.freeze({shoulder:point(768,624),elbow:point(797,785),tip:point(832,962)}),
 });
+
+// Keep the folded wings close to the flanks. Both joints follow the
+// same centerline even though the breast overlaps the far wing.
+const centerX=626;
+function standingWing(sign) {
+  const at=(outward,y)=>point(centerX+sign*outward,y);
+  return Object.freeze({shoulder:at(146,624),elbow:at(166,769),tip:at(137,992)});
+}
+export const STANDING_WING_GEOMETRY=Object.freeze({
+  left:standingWing(-1),right:standingWing(1),
+});
+
+function wingGeometry(side,coachId) {
+  return (coachId==='meowl' ? STANDING_WING_GEOMETRY : COACH_WING_GEOMETRY)[side];
+}
 
 /** Opaque painted feather interiors, distinct from the transparent tip ends. */
 export const COACH_WING_GRIP_POINTS=Object.freeze({
-  left:point(450,925),right:point(838,932),
+  left:point(462,925),right:point(826,932),
 });
 
 /** Match the book's unfolding scale and its movement out of the vest pocket. */
@@ -29,8 +45,8 @@ export function coachMugGripTargets(lift=0){
 }
 
 /** Forward kinematics, shared with foreground feather-tip grips. */
-function wingPoint(pose,side,anchor){
-  const key=sideKey(side),right=key==='right',rig=COACH_WING_GEOMETRY[key];
+function wingPoint(pose,key,rig,anchor){
+  const right=key==='right';
   const wing=(right?-1:1)*finite(pose?.[`${key}Wing`]??pose?.wing,0,1.35);
   const elbow=(right?1:-1)*finite(pose?.[`${key}Elbow`],-2.2,2.2);
   const dx=anchor[0]-rig.elbow[0],dy=anchor[1]-rig.elbow[1];
@@ -39,13 +55,15 @@ function wingPoint(pose,side,anchor){
   return [rig.shoulder[0]+x*Math.cos(wing)-y*Math.sin(wing),rig.shoulder[1]+x*Math.sin(wing)+y*Math.cos(wing)];
 }
 
-export function coachWingTip(pose={},side='left'){
-  return wingPoint(pose,side,COACH_WING_GEOMETRY[sideKey(side)].tip);
+export function coachWingTip(pose={},side='left',coachId){
+  const key=sideKey(side),rig=wingGeometry(key,coachId);
+  return wingPoint(pose,key,rig,rig.tip);
 }
 
 /** Rigid contact point for a prop held inside the original feather silhouette. */
 export function coachWingGrip(pose={},side='left'){
-  return wingPoint(pose,side,COACH_WING_GRIP_POINTS[sideKey(side)]);
+  const key=sideKey(side);
+  return wingPoint(pose,key,COACH_WING_GEOMETRY[key],COACH_WING_GRIP_POINTS[key]);
 }
 
 function bookGripSlide(source){
@@ -108,9 +126,9 @@ function gentleBend(value){
   return bend;
 }
 
-function keepTipOnItsSide(pose,side){
-  const right=side==='right',rig=COACH_WING_GEOMETRY[side],tip=coachWingTip(pose,side);
-  const inside=right?652-tip[0]:tip[0]-600;
+function keepTipOnItsSide(pose,side,coachId){
+  const right=side==='right',rig=wingGeometry(side,coachId),tip=coachWingTip(pose,side,coachId);
+  const inside=26-(right?1:-1)*(tip[0]-centerX);
   if(inside<= -16)return;
   // Softly open the shoulder before the tip reaches the opposite wing. This
   // keeps a tucked pose without letting the two pointed feather ends cross.
@@ -134,7 +152,7 @@ export function resolveCoachWingPose(source={},coachId='meowl'){
     pose[`${side}Wing`]=finite(pose[`${side}Wing`]??pose.wing,0,1.35);
     pose[`${side}Elbow`]=gentleBend(pose[`${side}Elbow`]);
     pose[`${side}Grip`]=0;
-    keepTipOnItsSide(pose,side);
+    keepTipOnItsSide(pose,side,coachId);
   }
   let targets=null,weights=null;
   if(coachId==='owl'){

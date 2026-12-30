@@ -1,7 +1,9 @@
 import { COACH_FULL_BODY_IDLES } from './coach-idle-scenes.js';
 import { BABY_IDLE_REPERTOIRE, BABY_IDLE_LABELS, babyIdlePose } from './coach-baby-motion.js';
+import { MEIMEI_IDLE_LIMITS, MEIMEI_IDLE_ACTIONS, MEIMEI_BODY_IDLES, meiMeiIdleRecipes } from './coach-meimei-motion.js';
+import { AYE_BRUH_IDLE_ACTIONS, AYE_BRUH_BODY_IDLES, ayeBruhIdleRecipes } from './coach-ayebruh-motion.js';
 
-const COACHES = ['meowl','owl','paws','mellow','scout','evil'];
+const COACHES = ['meowl','owl','paws','mellow','scout','evil','meimei','ayebruh'];
 const LIMITS = Object.freeze({
   blink:[0,1],lookX:[-1,1],headTilt:[-.065,.065],headNod:[-4,4],
   bodyX:[-14,14],lift:[-8,4],tilt:[-.018,.018],leftStep:[0,16],rightStep:[0,16],leftFoot:[-.18,.18],rightFoot:[-.18,.18],
@@ -113,6 +115,8 @@ function animator(time){
 }
 
 const ATOMS={
+  meimei: { ...MEIMEI_IDLE_ACTIONS },
+  ayebruh: { ...AYE_BRUH_IDLE_ACTIONS },
   evil:{
     checkLeft:c=>{c.look(-.6);c.ear('left',.085);},
     checkRight:c=>{c.look(.5);c.pulse('headNod',-1,.19,.48,.85);},
@@ -184,6 +188,8 @@ const pair=(label,first,second)=>({label,beats:[{action:first,start:.035,end:.54
 const scene=(label,prop,response)=>({label,beats:[{action:prop,start:.025,end:.97},{action:response,start:.39,end:.91}]});
 const trio=(label,first,second,third)=>({label,beats:[{action:first,start:.03,end:.38},{action:second,start:.32,end:.68},{action:third,start:.62,end:.97}]});
 const RECIPES={
+  meimei: meiMeiIdleRecipes(pair,scene,trio),
+  ayebruh: ayeBruhIdleRecipes(pair,scene,trio),
   evil:[
     pair('Check left, make a plan','checkLeft','calculate'),
     pair('A tiny folded-wing scheme','fold','rub'),
@@ -285,8 +291,10 @@ const RECIPES={
   ],
 };
 
+const catBodyIdles = { meimei: MEIMEI_BODY_IDLES, ayebruh: AYE_BRUH_BODY_IDLES };
 for(const coach of COACHES){
-  for(const [index,[label,animate]]of COACH_FULL_BODY_IDLES[coach].entries()){
+  const bodyIdles=catBodyIdles[coach] ?? COACH_FULL_BODY_IDLES[coach];
+  for(const [index,[label,animate]]of bodyIdles.entries()){
     const action=`fullBody${index}`;ATOMS[coach][action]=animate;
     RECIPES[coach].push({label,beats:[{action,start:.02,end:.98}]});
   }
@@ -300,7 +308,8 @@ export const COACH_IDLE_TAKE_COUNTS=Object.freeze({...Object.fromEntries(COACHES
 /** Quiet, finite idle scenes. Every joint returns to rest; prop poses keep their supporting wings. */
 export function applyCoachIdleRepertoire(progress,coachId='meowl',variation=0){
   if(coachId==='baby')return babyIdlePose(progress,variation);
-  const pose=Object.fromEntries(Object.keys(LIMITS).map(key=>[key,0]));
+  const limits=Object.hasOwn(catBodyIdles,coachId)?MEIMEI_IDLE_LIMITS:LIMITS;
+  const pose=Object.fromEntries(Object.keys(limits).map(key=>[key,0]));
   if(!Number.isFinite(progress)||progress<=0||progress>=1)return pose;
   coachId=COACHES.includes(coachId)?coachId:'meowl';
   const count=RECIPES[coachId].length,take=Number.isFinite(variation)?((Math.trunc(variation)%count)+count)%count:0;
@@ -316,7 +325,7 @@ export function applyCoachIdleRepertoire(progress,coachId='meowl',variation=0){
       else pose[key]+=value;
     }
   }
-  for(const [key,[low,high]]of Object.entries(LIMITS)){
+  for(const [key,[low,high]]of Object.entries(limits)){
     if(key==='featherY'&&!(pose.feather>0))pose[key]=0;
     else pose[key]=clamp(Number.isFinite(pose[key])?pose[key]:0,low,high);
   }

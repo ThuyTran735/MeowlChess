@@ -48,13 +48,15 @@ function attacks(move, board) {
 }
 
 function offer(move, board, targets, allowPawn) {
-  if (move.piece === 'k' || !board.isAttacked(move.to, board.turn())) return null;
   if (move.piece === 'p') {
     if (!allowPawn || move.captured || !targets.length) return null;
-    const exposed = board.moves({ verbose: true }).some(reply => reply.to === move.to && reply.captured === 'p'
-      && !new Chess(reply.after).isAttacked(move.to, move.color));
+    // An en passant reply captures the just-advanced pawn on a different square.
+    const exposed = board.moves({ verbose: true }).some(reply => reply.captured === 'p'
+      && (reply.to === move.to || reply.isEnPassant())
+      && !new Chess(reply.after).isAttacked(reply.to, move.color));
     return exposed ? { square: move.to, investment: 1 } : null;
   }
+  if (move.piece === 'k' || !board.isAttacked(move.to, board.turn())) return null;
   // Only attribute a newly offered piece to this move. A pre-existing loose
   // piece elsewhere on the board must not turn a quiet move into a sacrifice.
   const offered = sacrificeOffer(move);

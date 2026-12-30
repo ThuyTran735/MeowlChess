@@ -43,6 +43,20 @@ export const COACH_SOUND_PROFILES = Object.freeze({
     banks: { voice:[19,20,21,28,30], hello:[19,20,28,30], inquiry:[20,21,28,30], comfort:[19,20,25,28], praise:[19,21,28,30], brilliant:[19,21,28,30,31] },
     sounds: { voice:['chirp','purr-chirp'], hello:['chirp','purr-chirp'], inquiry:['chirp','purr-chirp'], comfort:['purr','chirp','purr-chirp'], praise:['chirp','purr-chirp'], brilliant:['chirp','purr-chirp'] },
   }),
+  // Keep Sushi's short calls together for a consistent voice. Queen Felicia's
+  // chirps add a softer sound for questions and encouragement.
+  meimei: profile({
+    description: 'Short, chatty meows and a soft purr-chirp',
+    banks: { voice:[8,10,11,14,15], hello:[8,9,11,15], inquiry:[8,11,13,24], comfort:[8,11,24,25], praise:[9,10,14,15], brilliant:[9,12,14,15] },
+    sounds: { voice:['meow'], hello:['meow'], inquiry:['meow','chirp'], comfort:['meow','chirp','purr-chirp'], praise:['meow'], brilliant:['meow'] },
+  }),
+  // The two beats of the double take are part of each original call, so
+  // playback and mouth movement share one clock, including the pause.
+  ayebruh: profile({
+    description: 'Double chirps and drawn-out meows',
+    banks: { voice:[11,13,29,31,34], hello:[11,27,31,34], inquiry:[11,29,30,31], comfort:[19,21,24,25], praise:[9,13,27,34,35], brilliant:[16,17,18,23,34] },
+    sounds: { voice:['meow','chirp'], hello:['chirp','meow'], inquiry:['chirp','meow'], comfort:['chirp','purr-chirp'], praise:['meow','chirp'], brilliant:['meow'] },
+  }),
 });
 
 const ROLES = Object.freeze({ talk:'voice', greeting:'hello', curious:'inquiry', encourage:'comfort', approve:'praise', great:'praise', celebrate:'praise', brilliant:'brilliant' });
@@ -50,7 +64,7 @@ const FALLBACK_KINDS = Object.freeze({ talk:['talk'], greeting:['greeting','talk
 
 export function coachSoundKind(kind) {
   if (kind === 'idle') return 'idle';
-  if (kind === 'think') return 'curious';
+  if (kind === 'think' || kind === 'tricky') return 'curious';
   if (kind === 'signature') return 'greeting';
   return Object.hasOwn(ROLES, kind) ? kind : 'talk';
 }

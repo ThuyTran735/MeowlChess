@@ -4,8 +4,9 @@ import { applyCoachRepertoire } from './coach-repertoire.js';
 import { animateCoachFace } from './coach-face-motion.js';
 export { createCoachPuppet, drawCoachPuppet } from './coach-action-renderer.js';
 
-export const COACH_REACTION_DURATIONS = Object.freeze({ talk: 1250, brilliant: 1800, celebrate: 1500, great: 1500, curious: 1600, greeting: 1600, idle: 2400, think: 1100, approve: 1300, encourage: 1800, signature: 3200 });
+export const COACH_REACTION_DURATIONS = Object.freeze({ talk: 1250, brilliant: 1800, celebrate: 1500, great: 1500, tricky: 2000, curious: 1600, greeting: 1600, idle: 2400, think: 1100, approve: 1300, encourage: 1800, signature: 3200 });
 const TRACKS = {
+  tricky: {},
   think: {
     blink: [[0,0],[200,0],[270,1],[350,0],[1100,0]],
     leftWing: [[0,0],[340,.06],[660,.06],[1000,0],[1100,0]],
@@ -72,6 +73,8 @@ const PERSONALITIES = {
   scout: { pace: .95, wing: .9, tilt: -.9, mouth: .94 },
   evil: { pace: 1.06, wing: .8, tilt: -.8, mouth: .9 },
   baby: { pace: .98, wing: .75, tilt: .65, mouth: .9 },
+  meimei: { pace: 1, mouth: 1 },
+  ayebruh: { pace: 1, mouth: 1 },
 };
 
 /** A fixed, finite timeline for the original drawing's moving parts. */
@@ -81,6 +84,8 @@ export function coachPoseAt(kind, elapsed, coachId = 'meowl', variation = 0) {
   elapsed = Math.max(0,Math.min(1,Number.isFinite(elapsed) ? elapsed / duration : 1)) ** personality.pace * duration;
   const pose = {};
   for (const [name, points] of Object.entries(kind === 'signature' ? {} : TRACKS[kind] || TRACKS.talk)) {
+    // Only the speech track is shared with the cat's independent pose.
+    if ((coachId === 'meimei' || coachId === 'ayebruh') && (kind !== 'talk' || name !== 'mouth')) continue;
     pose[name] = points.at(-1)[1];
     for (let index = 1; index < points.length; index++) {
       const [end,value] = points[index], [start,from] = points[index-1];

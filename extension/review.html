@@ -72,7 +72,12 @@
 
         <div class="insights-column">
           <section class="review-setup" aria-label="Review controls">
-            <div class="review-section-heading"><span>Local game review</span><span class="local-indicator" title="Analysis runs on your device">On device</span></div><div class="review-action-row"><button id="analyze-button" class="primary-button" type="button" disabled>Review game</button><button id="cancel-button" class="cancel-button" type="button" hidden>Cancel review</button></div>
+            <div class="review-section-heading"><span>Local game review</span><span class="local-indicator" title="Analysis runs on your device">On device</span></div>
+            <div class="review-action-row">
+              <button id="choose-game" class="primary-button" type="button" aria-haspopup="dialog" aria-controls="library-dialog" disabled>Choose a game</button>
+              <button id="analyze-button" class="primary-button" type="button" disabled hidden>Review game</button>
+              <button id="cancel-button" class="cancel-button" type="button" hidden>Cancel review</button>
+            </div>
 
             <p id="review-config" class="review-config">Stockfish 18 · Standard · 3 lines</p>
             <div class="standout-option"><label for="quick-highlight-analysis"><input id="quick-highlight-analysis" type="checkbox" role="switch" checked disabled aria-describedby="standout-option-help"><span>Check standout moves</span><span id="standout-option-state" class="standout-option-state" aria-hidden="true">On</span></label><p id="standout-option-help">Turn off to skip extra Brilliant/Great checks.</p></div>
@@ -82,7 +87,7 @@
 
           <div class="review-tabs" role="tablist" aria-label="Review view"><button id="summary-tab" type="button" role="tab" aria-selected="false" aria-controls="summary-panel" tabindex="-1" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/></svg><span>Summary</span></button><button id="moves-tab" type="button" role="tab" aria-selected="true" aria-controls="moves-panel"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg><span>Moves</span></button><button id="coach-tab" type="button" role="tab" aria-selected="false" aria-controls="coach-panel" tabindex="-1" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 1-8 8H5l-3 3v-10a10 10 0 0 1 18-6"/><path d="M8 10h1m4 0h1m-6 4h6"/></svg><span>Coach</span></button><button id="practice-tab" type="button" role="tab" aria-selected="false" aria-controls="practice-panel" tabindex="-1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14v18H5zM9 3v18m3-12h4m-4 4h4"/></svg><span>Practice</span></button></div>
           <section id="summary-panel" role="tabpanel" aria-labelledby="summary-tab" hidden>
-            <div class="summary-actions"><button id="share-summary" type="button" class="secondary-button" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></svg><span>Share summary</span></button></div>
+            <div class="summary-actions"><h3>Estimated accuracy</h3><button id="share-summary" type="button" class="secondary-button" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></svg><span>Share summary</span></button></div>
             <div id="summary" class="summary" hidden></div>
             <div id="opening-info" class="opening-info" hidden><strong id="opening-name"></strong><span id="opening-detail"></span></div>
             <div class="chart-panel"><div class="library-heading"><h3>Evaluation</h3><span id="chart-readout">White’s advantage ↑</span></div><div id="eval-chart" class="eval-chart" aria-label="Evaluation history"><p>Review the game to see its turning points.</p></div></div>
@@ -111,7 +116,7 @@
       </div>
     </section>
   </section>
-  <footer><span>MeowlChess v1.18.0 · Local analysis · <button id="open-tutorial" class="footer-link" type="button" disabled aria-haspopup="dialog" aria-controls="tutorial-dialog">Tutorial</button> · <a href="updates.html" target="_blank" rel="noopener">Updates &amp; backups</a></span><span>Completed games only · <a href="https://www.chess.com/legal/fair-play" target="_blank" rel="noopener noreferrer">Fair play</a></span></footer>
+  <footer><span>MeowlChess v1.19.0 · Local analysis · <button id="open-tutorial" class="footer-link" type="button" disabled aria-haspopup="dialog" aria-controls="tutorial-dialog">Tutorial</button> · <a href="updates.html" target="_blank" rel="noopener">Updates &amp; backups</a></span><span>Completed games only · <a href="https://www.chess.com/legal/fair-play" target="_blank" rel="noopener noreferrer">Fair play</a></span></footer>
 </main>
 
 <dialog id="library-dialog" class="library-dialog" aria-labelledby="library-title">

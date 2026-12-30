@@ -272,6 +272,8 @@ test('unfinished PGNs, mismatched results, illegal engine lines, and invalid set
   await assert.rejects(library.saveReview(data.game, wrongFen, SETTINGS), error => error.code === 'invalid');
   const illegal = copy(data.result); illegal.positions[0].pv = ['e7e5'];
   await assert.rejects(library.saveReview(data.game, illegal, SETTINGS), error => error.code === 'invalid');
+  const bogusPromotion = copy(data.result); bogusPromotion.positions[0].pv = ['e2e4', 'e7e5q'];
+  await assert.rejects(library.saveReview(data.game, bogusPromotion, SETTINGS), error => error.code === 'invalid');
   await assert.rejects(library.saveReview(data.game, data.result, { ...SETTINGS, engineId: 'lozza', multiPV: 3 }), error => error.code === 'invalid');
 });
 

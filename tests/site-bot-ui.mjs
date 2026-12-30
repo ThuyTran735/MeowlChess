@@ -20,6 +20,9 @@ const pgn = '[Event "Bot browser fixture"]\n[White "Guest"]\n[Black "Martin"]\n[
 const promotionPgn = '[Event "Bot promotion fixture"]\n[White "Guest"]\n[Black "Martin"]\n[SetUp "1"]\n[FEN "8/P7/8/8/8/6k1/8/4K3 w - - 0 1"]\n[Result "1-0"]\n\n1. a8=Q 1-0';
 const pastePgn = '[Event "Bot paste fixture"]\n[White "Guest"]\n[Black "Martin"]\n[Result "1/2-1/2"]\n\n1. d4 d5 1/2-1/2';
 const unfinished = pgn.replaceAll('0-1', '*');
+// Share and its PGN tab have a 30-second loading window. Wait for the actual
+// completion signal in both ownership cases, with room for browser scheduling.
+const exportTimeout = 35000;
 let context, worker, page, cdp, stage = 'launch';
 const errors = [], unexpectedRequests = [];
 const checkpoint = setInterval(() => console.log(`Bot UI checkpoint: ${stage}`), 15000); checkpoint.unref();
@@ -82,7 +85,7 @@ async function complete(frame) {
 }
 async function records() {
   return worker.evaluate(() => new Promise((resolve, reject) => {
-    const opening = indexedDB.open('meowlchess-review-library', 1);
+    const opening = indexedDB.open('meowlchess-review-library');
     opening.onerror = () => reject(opening.error);
     opening.onsuccess = () => {
       const database = opening.result;
@@ -289,7 +292,7 @@ try {
   stage = 'unfinished export times out and closes only the automatically opened modal';
   await page.evaluate(() => { document.querySelector('#result').textContent = '0–1'; });
   await page.locator('#share-modal dialog').waitFor({ state: 'visible' });
-  await page.locator('#share-modal dialog').waitFor({ state: 'detached', timeout: 12000 });
+  await page.locator('#share-modal dialog').waitFor({ state: 'detached', timeout: exportTimeout });
   assert.equal(await page.evaluate(() => window.__shareCloses), 1);
   assert.equal(page.frames().length, 1, 'An unfinished export cannot start an engine.');
   assert.equal((await records()).length, 3);
@@ -299,7 +302,8 @@ try {
   await page.evaluate(value => { window.__fixturePgn = value; }, unfinished);
   await page.locator('#download').click();
   await page.evaluate(() => { document.querySelector('#result').textContent = '0–1'; });
-  await page.waitForTimeout(6200);
+  await page.locator(`${HOST}[data-state="bot"]`).waitFor();
+  await poll(async () => /Open Share/.test(await shadowText('.bot-feedback')), 'user-owned export timeout', exportTimeout);
   assert.equal(await page.locator('#share-modal dialog').isVisible(), true);
   assert.equal(await page.evaluate(() => window.__shareCloses), 1, 'The user-owned modal remains open.');
   assert.equal(page.frames().length, 1);

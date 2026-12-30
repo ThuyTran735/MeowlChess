@@ -27,6 +27,11 @@
 .coach-companion .coach-reaction-badge { top: 10%; right: 16%; width: 17%; height: 17%; max-width: 38px; max-height: 38px; filter: drop-shadow(0 2px 3px #0004); }
 .coach-companion .coach-reaction-thought { top: 27%; right: 15%; min-width: 24px; padding: 3px 6px; border-radius: 9px 9px 9px 2px; font-size: 16px; }
 .coach-companion .coach-reaction-thought > i { width: 4px; height: 4px; }
+/* The tabby's ears sit wider than the Meowls' ears. Keep both tips visible. */
+.coach-companion[data-coach="meimei"] .coach-reaction-badge { top: 1%; right: 1%; }
+.coach-companion[data-coach="meimei"] .coach-reaction-thought { top: 14%; right: 0; }
+.coach-companion[data-coach="ayebruh"] .coach-reaction-badge { top: 5%; right: auto; left: 12%; }
+.coach-companion[data-coach="ayebruh"] .coach-reaction-thought { top: 7%; right: auto; left: 10%; }
 .coach-companion .coach-reaction-stars > span { font-size: 20px; }
 .coach-companion .coach-reaction-stars > span:nth-child(1) { top: 15%; left: 20%; }
 .coach-companion .coach-reaction-stars > span:nth-child(2) { top: 48%; right: 19%; font-size: 15px; }

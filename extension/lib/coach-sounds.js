@@ -1,9 +1,9 @@
 import { COACH_MEOW_CLIPS } from './coach-audio-clips.js';
 import { createCoachMouthEnvelope } from './coach-mouth-envelope.js';
-import { coachSoundBank, coachSoundKind } from './coach-sound-profiles.js';
+import { COACH_SOUND_PROFILES, coachSoundBank, coachSoundKind } from './coach-sound-profiles.js';
 
 // Real cat recordings bundled with the extension. No microphone or remote audio.
-const COACHES = new Set(['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby']);
+const COACHES = new Set(Object.keys(COACH_SOUND_PROFILES));
 const MASTER_GAIN = 0.65;
 
 export function createCoachSounds({

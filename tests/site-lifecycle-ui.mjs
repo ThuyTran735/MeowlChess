@@ -37,12 +37,60 @@ try {
       chrome.runtime = { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', getURL: path => 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' + path, sendMessage: async message => {
         lifecycle.calls.push(message);
         if (lifecycle.hold) await new Promise(resolve => lifecycle.pending.push(resolve));
+        if (lifecycle.respond) return lifecycle.respond(message);
         return { status: 'waiting', retryAfterMs: 15000, message: 'Waiting for this completed game.' };
       } };
       chrome.storage = { local: { get: keys => Array.isArray(keys) ? new Promise(resolve => lifecycle.reads.push(resolve)) : Promise.resolve({}), set: async () => {} }, onChanged: { addListener: fn => listeners.add(fn) } };
     }, { metadata, result });
     for (const source of scripts) await page.addScriptTag({ content: source });
   }
+  const selected = { status: 'ready', source: 'chesscom', resumed: true, panelState: 'closed',
+    token: '00000000-0000-4000-8000-000000000001', panelGeneration: 1, gameUrl: 'https://www.chess.com/game/live/991122334' };
+  const selectClosed = async () => {
+    await setup({ url: 'https://www.chess.com/play/online', result: false });
+    await page.evaluate(({ selected, value }) => {
+      lifecycle.respond = () => selected;
+      lifecycle.reads.shift()({ siteReviewSettings: value });
+    }, { selected, value: settings(true) });
+    await page.locator('#meowlchess-site-launcher').waitFor();
+  };
+  await selectClosed();
+  await page.evaluate(value => {
+    lifecycle.calls.length = 0;
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    lifecycle.reads.shift()({ siteReviewSettings: value });
+  }, settings(true));
+  await page.locator('#meowlchess-site-launcher').waitFor();
+  assert.deepEqual(await page.evaluate(() => lifecycle.calls.map(call => call.type)), ['meowl:site-check'],
+    'Restoring a cached page asks for the current selection without releasing it first.');
+
+  await selectClosed();
+  await page.evaluate(selected => {
+    lifecycle.calls.length = 0;
+    let pending = true;
+    lifecycle.respond = message => {
+      if (!message.fresh) { pending = false; return { ...selected, panelGeneration: 2 }; }
+      return pending ? { status: 'expired' } : { status: 'waiting', message: 'Publishing new game.' };
+    };
+    const result = document.createElement('div'); result.className = 'game-over-component';
+    result.textContent = 'Game over'; document.body.append(result);
+  }, selected);
+  await poll(() => page.evaluate(() => lifecycle.calls.some(call => call.fresh)), 'new round check');
+  assert.deepEqual(await page.evaluate(() => lifecycle.calls.map(call => [call.type, call.fresh, call.token, call.panelGeneration])), [
+    ['meowl:site-check', true, selected.token, 1], ['meowl:site-check', undefined, undefined, undefined], ['meowl:site-check', true, selected.token, 2],
+  ], 'A pending document handshake renews the previous handle and retries the new round without displaying the old game.');
+  assert.equal(await page.locator('#meowlchess-site-launcher').count(), 0);
+  assert.equal(await page.locator('#meowlchess-site-review').getAttribute('data-state'), 'waiting');
+
+  await selectClosed();
+  await page.evaluate(() => {
+    lifecycle.respond = () => ({ status: 'waiting' });
+    history.pushState({}, '', '/game/unknown');
+  });
+  await poll(() => page.evaluate(() => lifecycle.calls.filter(call => call.type === 'meowl:site-check').length > 1), 'unknown game route');
+  assert.equal(await page.locator('#meowlchess-site-launcher').count(), 0, 'An unrecognized game route cannot reopen the last game.');
+
   await setup();
   await page.evaluate(({ newer, old }) => {
     lifecycle.change({ siteReviewSettings: { newValue: newer } });

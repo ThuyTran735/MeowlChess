@@ -4,7 +4,7 @@ import { animateCoachFace } from '../extension/lib/coach-face-motion.js';
 import { applyCoachRepertoire, COACH_ANIMATION_LABELS } from '../extension/lib/coach-repertoire.js';
 import { coachPoseAt, COACH_REACTION_DURATIONS } from '../extension/lib/coach-puppet.js';
 
-const coaches = ['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil'];
+const coaches = ['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby', 'meimei', 'ayebruh'];
 const limits = { lookX: [-1, 1], lookY: [-1, 1], headTilt: [-.1, .1], headNod: [-8, 8], blink: [0, 1] };
 const face = (pose, coach, time = .45, kind = 'signature', take = 0) => animateCoachFace(kind, pose, time, coach, take);
 
@@ -99,7 +99,7 @@ test('face endpoints are exact, invalid inputs are finite, and variation is dete
   assert.notDeepEqual(face({}, 'meowl', .4, 'talk', 1), face({}, 'meowl', .4, 'talk', 4), 'Eye timing no longer aliases every third variation.');
 });
 
-test('all 420 takes retain a clearly closed paired blink at 12 fps, including shifted sampling', () => {
+test('every take retains a clearly closed paired blink at 12 fps, including shifted sampling', () => {
   let takes = 0;
   for (const coach of coaches) for (const [kind, entries] of Object.entries(COACH_ANIMATION_LABELS)) {
     const duration = COACH_REACTION_DURATIONS[kind];
@@ -116,7 +116,7 @@ test('all 420 takes retain a clearly closed paired blink at 12 fps, including sh
       takes++;
     }
   }
-  assert.equal(takes, 420);
+  assert.equal(takes, coaches.length * (40 + 11 * 3));
 });
 
 test('one natural blink replaces stacked closures and keeps a real-time duration', () => {

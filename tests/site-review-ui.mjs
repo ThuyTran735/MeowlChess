@@ -35,12 +35,11 @@ checkpoint.unref();
 try {
   await cp(join(root, 'extension'), extension, { recursive: true });
   const manifest = JSON.parse(await readFile(join(extension, 'manifest.json'), 'utf8'));
-  assert(manifest.optional_permissions?.includes('scripting'), 'Site injection must be an optional permission.');
-  for (const origin of ['https://www.chess.com/*', 'https://chess.com/*', 'https://lichess.org/*']) assert(manifest.optional_host_permissions?.includes(origin));
-  manifest.permissions = [...new Set([...manifest.permissions, 'scripting'])];
-  manifest.host_permissions = [...new Set([...manifest.host_permissions, ...manifest.optional_host_permissions])];
-  delete manifest.optional_permissions;
-  delete manifest.optional_host_permissions;
+  assert(manifest.permissions.includes('scripting'), 'The toolbar account reader uses scripting with activeTab.');
+  const sites = ['https://www.chess.com/*', 'https://chess.com/*', 'https://lichess.org/*'];
+  for (const origin of sites) assert(manifest.optional_host_permissions?.includes(origin));
+  manifest.host_permissions = [...new Set([...manifest.host_permissions, ...sites])];
+  manifest.optional_host_permissions = manifest.optional_host_permissions.filter(origin => !sites.includes(origin));
   await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest, null, 2));
   context = await chromium.launchPersistentContext(profile, {
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }),

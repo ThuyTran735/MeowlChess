@@ -1,3 +1,5 @@
+import { TRICKY_LABELS, performTricky } from './coach-tricky-motion.js';
+
 // Baby uses the same articulated joints as the other Meowls. Its proportions
 // belong to the artwork renderer; these timelines never stretch the drawing.
 const LIMITS = Object.freeze({
@@ -167,6 +169,7 @@ for(const entry of idleRecipes){for(const beat of entry.beats)Object.freeze(beat
 export const BABY_IDLE_REPERTOIRE=Object.freeze(idleRecipes);
 export const BABY_IDLE_LABELS=Object.freeze(idleRecipes.map(entry=>entry.label));
 export const BABY_ANIMATION_LABELS=Object.freeze({
+  tricky:TRICKY_LABELS.baby,
   ...Object.fromEntries(Object.entries(plan).map(([kind,ids])=>[kind,Object.freeze(ids.map(id=>titles[id]))])),
   talk:Object.freeze(['A tiny idea to share','Let’s see this little move','One small step together']),idle:BABY_IDLE_LABELS,
 });
@@ -198,6 +201,7 @@ export function babyReactionPose(kind,progress,variation=0,basePose={}){
     if(take===0){c.wing('left',.14,.3,.13,.38,.81);c.nod(2,.35,.55,.85);}
     else if(take===1){c.ear('right',-.11,.1,.3,.56);c.pulse('headTilt',-.025,.16,.42,.86);c.wing('right',.18,.25,.39,.62,.91);}
     else{c.look(.2,.12,.32,.67);c.wing('left',.2,.4,.4,.65,.92);}
-  }else actions[plan[kind][take]](c);
+  }else if(kind==='tricky')performTricky(c,'baby',take);
+  else actions[plan[kind][take]](c);
   return finish(pose);
 }

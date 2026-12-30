@@ -78,11 +78,14 @@ try {
   assert.match(await page.locator('#release-notes').textContent(), /<script>/); assert.equal(await page.locator('#release-notes script').count(), 0);
   await page.locator('#automatic-updates').check(); await page.waitForFunction(async () => (await chrome.storage.local.get('updatePreferences')).updatePreferences.automatic);
   const review = await context.newPage(); review.on('pageerror', error => errors.push(error.message)); await review.goto(`${base}/review.html?siteSettings=1`);
+  await review.locator('#close-settings').waitFor({ state: 'visible' });
   assert.equal(await review.locator('#highlight-analysis').isChecked(), true);
   await review.locator('#highlight-analysis').uncheck();
   await review.waitForFunction(async () => (await chrome.storage.local.get('reviewSettings')).reviewSettings.highlights === false);
   await review.reload();
+  await review.locator('#close-settings').waitFor({ state: 'visible' });
   assert.equal(await review.locator('#highlight-analysis').isChecked(), false);
+  assert.equal(await review.locator('#quick-highlight-analysis').isChecked(), false);
   await review.locator('#close-settings').click();
   await review.locator('.update-notice').waitFor({ state: 'visible' }); await review.locator('.update-notice button').click(); await review.reload();
   await review.waitForFunction(async version => (await chrome.storage.local.get('updateDismissedVersion')).updateDismissedVersion === version, nextVersion);
@@ -91,6 +94,11 @@ try {
   await review.locator('#MeowlChess-refresh-notice').waitFor({ state: 'visible' }); assert.match(await review.locator('#MeowlChess-refresh-notice').innerText(), /Backup restored/);
   await review.close();
   const out = join(root, 'test-results'); await mkdir(out, { recursive: true });
+  assert.equal(await page.locator('.guide-image').count(), 3);
+  for (const detail of await page.locator('.guide-image').all()) {
+    await detail.locator('summary').click();
+    await detail.locator('img').evaluate(image => image.decode());
+  }
   await page.screenshot({ path: join(out, 'MeowlChess-updates-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

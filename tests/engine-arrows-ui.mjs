@@ -23,6 +23,7 @@ try{
  const option=(id,value)=>page.evaluate(({id,value})=>{const control=document.getElementById(id);if(typeof value==='boolean')control.checked=value;else control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));},{id,value});
  await option('smart-analysis',false);await option('depth','150');await option('multipv','3');await option('show-arrows',true);await option('arrow-mode','best');
  await openLibrary(page);await page.locator('#demo-button').click();
+ await page.locator('#library-dialog').waitFor({state:'hidden'});
  assert.equal(await page.locator('#board .engine-arrow').count(),0,'An unreviewed game cannot reuse old engine arrows.');
  await page.locator('#analyze-button').click();
  await page.waitForFunction(()=>!document.querySelector('#summary').hidden&&!document.querySelector('#analyze-button').disabled,{}, {timeout:60000});
@@ -34,6 +35,7 @@ try{
  if(baseline){assert.equal(evidence.arrows,0);console.log('Reproduced: real completed Stockfish review has candidates and enabled arrows, but Summary suppresses the overlay.');}
  else{
   assert.equal(evidence.arrows,1,'The completed review opens with its enabled best-move arrow on Summary.');
+  const initialBestMove=await page.locator('#board .engine-arrow').getAttribute('data-uci');
   async function legalArrowCount(expected){
    const fen=(await page.locator('#board').getAttribute('aria-label')).split('FEN: ')[1];
    const arrows=await page.locator('#board .engine-arrow').evaluateAll(paths=>paths.map(path=>({uci:path.dataset.uci,d:path.getAttribute('d'),stroke:path.getAttribute('stroke')})));
@@ -59,7 +61,13 @@ try{
   await page.locator('#retry-reveal').click();await legalArrowCount(1);await page.locator('#retry-exit').click();
   await page.locator('#last-button').click();
   for(const tab of ['moves','summary','coach']){await page.locator(`#${tab}-tab`).click();await legalArrowCount(0);}
-  await openLibrary(page);await page.locator('#demo-button').click();await legalArrowCount(0);
+  await openLibrary(page);await page.locator('#demo-button').click();
+  await page.locator('#library-dialog').waitFor({state:'hidden'});
+  assert.match(await page.locator('#review-status').innerText(),/Saved review loaded/);
+  assert.equal(await page.locator('#summary-tab').getAttribute('aria-selected'),'true');
+  assert.equal(await page.locator('#position-label').innerText(),'Starting position');
+  await legalArrowCount(1);
+  assert.equal(await page.locator('#board .engine-arrow').getAttribute('data-uci'),initialBestMove);
   assert.deepEqual(errors,[]);
   console.log('Engine arrows pass on Summary/Coach/Moves/Notebook, coach navigation, toggles, multipv, flipping, retry concealment, terminal positions and game reset.');
  }

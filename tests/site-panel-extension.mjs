@@ -58,6 +58,21 @@ async function waitFrame() {
   return frame;
 }
 const hostBox = () => page.locator(HOST).boundingBox();
+const capturePanel = async name => {
+  await mkdir(join(root, 'test-results'), { recursive: true });
+  await page.screenshot({ path: join(root, 'test-results', `panel-${name}.png`), clip: await hostBox() });
+};
+async function assertAboveFooter(frame, selector) {
+  const boxes = await frame.evaluate(selector => {
+    const footerTop = document.querySelector('footer').getBoundingClientRect().top;
+    return [...document.querySelectorAll(selector)].map(element => {
+      const { left, right, top, bottom, height } = element.getBoundingClientRect();
+      return { left, right, top, bottom, height, footerTop, width: document.documentElement.clientWidth };
+    });
+  }, selector);
+  assert(boxes.length && boxes.every(box => box.height > 0 && box.left >= 0 && box.right <= box.width &&
+    box.top >= 0 && box.bottom <= box.footerTop + 1), `${selector} should fit above the action bar: ${JSON.stringify(boxes)}`);
+}
 const stored = source => worker.evaluate(async source => (await chrome.storage.local.get(`siteReviewPanelPosition:${source}`))[`siteReviewPanelPosition:${source}`], source);
 const storedSize = source => worker.evaluate(async source => (await chrome.storage.local.get(`siteReviewPanelSize:${source}`))[`siteReviewPanelSize:${source}`], source);
 async function shadowClick(selector) { const point = await shadowPoint(selector); await page.mouse.click(point.x, point.y); }
@@ -212,7 +227,16 @@ try {
     assert.equal(await frame.evaluate(() => window.__panelEngineSearches), initialSearches, 'Tabs reuse the completed review.');
   };
   await assertTab('overview');
+  assert.equal(await frame.locator('#summary-result-label').innerText(), 'Black won · 0–1');
+  await assertAboveFooter(frame, '#summary-coach');
+  const columns = await frame.locator('.game-performance-table thead th').evaluateAll(cells =>
+    cells.slice(1).map(cell => cell.getBoundingClientRect().x + cell.getBoundingClientRect().width / 2));
+  await capturePanel('overview');
   await ratingsTab.click(); await assertTab('ratings');
+  const countColumns = await frame.locator('.counts-heading > span').evaluateAll(cells =>
+    cells.slice(1).map(cell => cell.getBoundingClientRect().x + cell.getBoundingClientRect().width / 2));
+  columns.forEach((x, index) => near(countColumns[index], x, 'Player columns align across tabs'));
+  await capturePanel('ratings');
   const trickyRow = frame.locator('#summary-counts .count-row.tricky');
   assert.deepEqual(await trickyRow.locator('strong').allTextContents(), ['0', '0']);
   const trickyIcon = trickyRow.locator('img');
@@ -267,6 +291,8 @@ try {
   stage = 'keyboard focus remains above sticky actions in a short panel';
   const automaticBox = await hostBox();
   await resizePanel(0, 320 - automaticBox.height, 'chesscom', 'short keyboard focus check');
+  await assertAboveFooter(frame, '.score-card, .summary-tabs');
+  await capturePanel('short');
   await overviewTab.focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
   const coachClearance = await frame.evaluate(() => ({
     focused: document.activeElement === document.querySelector('#summary-coach'),
@@ -335,6 +361,7 @@ try {
   await shadowClick('button[aria-label="Expand review"]');
   await poll(async () => Math.abs((await hostBox()).height - resized.height) <= 2, 'expand restores resized height');
   near((await hostBox()).width, resized.width, 'expand restores resized width');
+  await capturePanel('resized-overview');
   console.log('Panel extension: resizing, reflow, movement after resizing, and collapse/expand passed.');
 
   stage = 'all four resize edges and four corners preserve opposite anchors';
@@ -372,6 +399,9 @@ try {
   const central = await hostBox();
   const minimum = await resizeEdge('nw', 350, 500, 'chesscom', 'north-west clamps to minimum across iframe');
   near(minimum.width, 280, 'north-west minimum width'); near(minimum.height, 220, 'north-west minimum height');
+  await frame.evaluate(() => window.scrollTo(0, 0));
+  await assertAboveFooter(frame, '.score-card');
+  await capturePanel('minimum');
   stage = 'share dialog fits the minimum panel size';
   await frame.locator('#summary-share').click();
   await poll(() => frame.locator('[data-share-save]').isEnabled(), 'minimum panel share ready');

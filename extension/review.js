@@ -380,7 +380,11 @@ function updateControls() {
   document.querySelector('.engine-panel').classList.toggle('is-searching', !!state.positionController);
   $('share-summary').disabled = !state.result || unavailable;
   $('analyze-button').disabled = !state.parsed || unavailable || !!state.retry;
-  $('analyze-button').hidden = state.busy;
+  // The startup tour previews the disabled Review game button before Games opens.
+  const showChooser = !state.parsed && !state.starting;
+  $('choose-game').hidden = !showChooser;
+  $('choose-game').disabled = unavailable;
+  $('analyze-button').hidden = showChooser || state.busy;
   $('cancel-button').hidden = !state.busy;
   $('deepen-button').disabled = !state.parsed || unavailable || answersHidden();
   $('stop-position').hidden = !state.positionController;
@@ -672,18 +676,31 @@ function renderGamePerformance() {
 }
 function renderSummary() {
   const summary = $('summary'); summary.replaceChildren(); summary.hidden = !state.result;
+  document.querySelector('.review-setup').classList.toggle('has-review', !!state.result);
   if (!state.result) { state.ratingFocus = null; setReviewTab('moves'); }
   renderChart();
   if (!state.result) return;
   const scores = document.createElement('div'); scores.className = 'score-row';
   for (const color of ['w', 'b']) {
     const card = document.createElement('div'); card.className = `score-card score-${color}`;
-    const value = document.createElement('span'); value.className = 'score-value'; value.textContent = state.result.summary[color].accuracy?.toFixed(1) ?? '—';
+    const { accuracy } = state.result.summary[color];
+    const value = document.createElement('span'); value.className = 'score-value';
+    value.textContent = accuracy?.toFixed(1) ?? '—';
     const info = document.createElement('div'); info.className = 'score-info';
     const name = document.createElement('strong'); name.textContent = state.selected[color === 'w' ? 'white' : 'black'].username; name.title = name.textContent;
-    const caption = document.createElement('small'); caption.textContent = 'Study score · est.';
-    const side = document.createElement('span'); side.className = 'score-side'; side.textContent = color === 'w' ? 'White' : 'Black';
-    info.append(name, caption); card.append(side, value, info); scores.append(card);
+    const side = pieceImage(color, 'k'); side.alt = color === 'w' ? 'White' : 'Black';
+    info.append(side, name); card.append(info, value);
+    if (Number.isFinite(accuracy)) {
+      const track = document.createElement('div'); track.className = 'score-track';
+      track.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('span'); fill.style.width = `${accuracy}%`;
+      track.append(fill); card.append(track);
+    } else {
+      const reason = document.createElement('small');
+      reason.textContent = state.result.summary[color].total ? 'Only book moves' : 'No moves played';
+      card.append(reason);
+    }
+    scores.append(card);
   }
   summary.append(scores, renderGamePerformance());
   const totalsLabel = document.createElement('div'); totalsLabel.className = 'summary-caption classification-heading';
@@ -973,9 +990,10 @@ function selectGame(game) {
     orientToPlayer(game); $('save-status').textContent = '';
     $('game-title').textContent = `${game.white.username} vs ${game.black.username}`; $('game-title').title = $('game-title').textContent;
     $('game-subtitle').replaceChildren();
-    const subtitle = document.createElement('span'); subtitle.textContent = game.sample ? 'Sample · Fool’s mate · 0–1' : `${game.source === 'pgn' ? 'Imported PGN' : game.source === 'lichess' ? 'Lichess' : 'Chess.com'}${game.end_time ? ` · ${new Date(game.end_time * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''} · ${parsed.headers?.Result || 'Completed'} · `;
+    const subtitle = document.createElement('span'); subtitle.textContent = game.sample ? 'Sample · Fool’s mate · 0–1' : `${game.source === 'pgn' ? 'Imported PGN' : game.source === 'lichess' ? 'Lichess' : 'Chess.com'}${game.end_time ? ` · ${new Date(game.end_time * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''} · ${parsed.headers?.Result || 'Completed'}`;
     $('game-subtitle').append(subtitle);
     if (game.url && safeOriginalGameUrl(game.url)) {
+      subtitle.append(' · ');
       const link = document.createElement('a'); link.href = safeOriginalGameUrl(game.url); link.target = '_blank'; link.rel = 'noopener noreferrer'; link.className = 'external-game'; link.textContent = 'View original game ↗'; $('game-subtitle').append(link);
     }
     $('game-kind').textContent = `${game.time_class || 'STANDARD'} · COMPLETED`;
@@ -1391,6 +1409,7 @@ document.querySelector('.review-tabs').addEventListener('keydown', event => {
   setReviewTab(names[next], true);
 });
 $('library-toggle').addEventListener('click', () => setLibraryOpen($('library-toggle').getAttribute('aria-expanded') !== 'true'));
+$('choose-game').addEventListener('click', () => setLibraryOpen(true));
 $('close-library').addEventListener('click', () => setLibraryOpen(false));
 $('library-dialog').addEventListener('close', () => { usernameRevision++; $('library-toggle').setAttribute('aria-expanded', 'false'); });
 $('username').addEventListener('change', () => { void rememberUsername(usernameSource, $('username').value); });

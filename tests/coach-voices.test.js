@@ -118,3 +118,104 @@ test('personality carries through material, opening and phase discussion without
     assert.equal(new Set(answers.map(answer => answer.text.split('\n\n').at(-1))).size, COACHES.length, question);
   }
 });
+
+test('Mei Mei asks about the reviewed squares in chat and automatic tips', () => {
+  const input = fixture();
+  input.result.moves[0].label = 'Book';
+  const coach = 'meimei';
+  for (const [game, ply, prompt] of [
+    [input, 1, /Look back at e2/],
+    [input, 3, /guard from g1/],
+    [input, 5, /from f1 to b5/],
+    [input, 7, /take back on c6/],
+    [input, 9, /king on g1/],
+    [fixture(PROMOTION), 1, /promotion on a8/],
+  ]) {
+    const tip = describeCoachMove({ ...game, coach, ply });
+    const answer = answerCoach({ ...game, coach, ply, question: tip.suggestion });
+    for (const message of [tip, answer]) {
+      assert.match(message.text, prompt);
+      assert.equal(message.subjectPly, ply);
+      for (const { start, end, san } of message.notation) assert.equal(message.text.slice(start, end), san);
+    }
+  }
+  const position = answerCoach({ ...input, coach, ply: 0, question: 'Explain this position' });
+  assert.match(position.text, /Try the first move/);
+  assert.doesNotMatch(position.text, /undefined|null/);
+});
+
+test('Mei Mei names real changes in coverage even in Brief mode', () => {
+  const input = fixture();
+  const options = { ...input, coach: 'meimei', explanationLength: 'brief' };
+  const tip = describeCoachMove({ ...options, ply: 3 });
+  assert.match(tip.text, /From f3, the knight now attacks the pawn on e5/);
+  assert.match(answerCoach({ ...options, ply: 3, question: 'Why 2. Nf3?' }).text, /knight now attacks the pawn on e5/);
+  assert.match(describeCoachMove({ ...options, ply: 4 }).text, /knight on c6 now guards the attacked pawn on e5/);
+  assert.match(describeCoachMove({ ...options, ply: 9 }).text, /king went to g1 and the rook to f1/);
+  const uncovered = fixture('[SetUp "1"]\n[FEN "4k3/8/8/1b6/8/8/4P3/4K1N1 w - - 0 1"]\n[Result "1-0"]\n\n1. Nf3 Kd7 1-0');
+  // The king still covers e2. Don't call a piece undefended when a second guard remains.
+  assert.doesNotMatch(describeCoachMove({ ...options, ...uncovered, ply: 1 }).text, /Nothing else guards/);
+  const exposed = fixture(uncovered.game.pgn.replace('4K1N1', 'K5N1'));
+  assert.match(describeCoachMove({ ...options, ...exposed, ply: 1 }).text, /Nothing else guards the pawn on e2/);
+});
+
+test('Mei Mei keeps distinct brief and detailed topic prompts without changing review evidence', () => {
+  const input = fixture();
+  const questions = ['What is the material?', 'What opening is this?', 'How were the phases?', 'Who is ahead?', 'What is the next move?', 'How did the game end?'];
+  for (const explanationLength of ['brief', 'detailed']) {
+    const leads = new Set();
+    for (const question of questions) {
+      const options = { ...input, question, explanationLength, ply: 7 };
+      const answer = answerCoach({ ...options, coach: 'meimei' });
+      const original = answerCoach(options);
+      leads.add(answer.text.split('\n\n')[0]);
+      assert.deepEqual(metadata(answer), metadata(original));
+      assert.notEqual(answer.text, original.text);
+      assert.doesNotMatch(answer.text, /undefined|null|\bwings?\b|\bMei Mei\b|open-ended AI/i);
+    }
+    assert.equal(leads.size, questions.length);
+  }
+});
+
+test('Chíp double-checks legal replies in chat, walkthroughs and brief tips', () => {
+  const coach = 'ayebruh';
+  for (const [pgn, ply, observation] of [
+    [GAME, 7, /2 different pieces can take on c6/],
+    ['[Result "1-0"]\n\n1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd8 1-0', 3, /queen on d8 can take back on d5/],
+    ['[Result "1-0"]\n\n1. e4 a6 2. e5 d5 3. exd6 cxd6 1-0', 4, /pawn on e5 can take en passant, landing on d6/],
+    ['[SetUp "1"]\n[FEN "4k3/4n3/8/8/8/8/2B5/K3R3 w - - 0 1"]\n[Result "1-0"]\n\n1. Bf5 Kd8 1-0', 1, /knight on e7 reaches f5, but taking there would put its own king in check/],
+  ]) {
+    const input = fixture(pgn);
+    const walkthrough = createCoachWalkthrough(input);
+    for (const explanationLength of ['brief', 'detailed']) {
+      const options = { coach, ply, explanationLength };
+      const tip = walkthrough.describe(options);
+      assert.deepEqual(tip, describeCoachMove({ ...input, ...options }));
+      const question = tip.suggestion;
+      const chat = answerCoach({ ...input, ...options, question });
+      for (const message of [tip, chat]) {
+        assert.match(message.text, observation);
+        assert.equal(message.subjectPly, ply);
+        for (const { start, end, san } of message.notation) assert.equal(message.text.slice(start, end), san);
+      }
+      assert.deepEqual(metadata(chat), metadata(answerCoach({ ...input, ply, explanationLength, question })));
+    }
+  }
+});
+
+test('Chíp separates tactical observations from grades and avoids hypothetical replies on the final move', () => {
+  const coach = 'ayebruh';
+  const input = fixture('[Result "1-0"]\n\n1. e4 d5 2. exd5 1-0');
+  const last = describeCoachMove({ ...input, coach, ply: 3 });
+  assert.match(last.text, /final position/);
+  assert.doesNotMatch(last.text, /can take back/);
+  const example = fixture();
+  example.result.moves[0].label = 'Tricky';
+  example.result.moves[1].label = 'Tricky';
+  const first = describeCoachMove({ ...example, coach, ply: 1 });
+  const second = describeCoachMove({ ...example, coach, ply: 2 });
+  assert.match(first.text, /That looks suspiciously inviting/);
+  assert.match(second.text, /Hang on, what’s the catch/);
+  assert.equal(second.label, 'Tricky');
+  assert.match(answerCoach({ ...example, coach, question: 'What should I practice?', perspective: 'w' }).text, /most annoying legal reply/);
+});

@@ -4,7 +4,7 @@ import { applyCoachAction } from '../extension/lib/coach-action-motion.js';
 import { applyCoachRepertoire, COACH_ANIMATION_LABELS, coachAnimationTakeCount } from '../extension/lib/coach-repertoire.js';
 
 const coaches=['meowl','owl','paws','mellow','scout'];
-const kinds=['signature','greeting','brilliant','celebrate','great','think','curious','approve','encourage','idle','talk'];
+const kinds=['signature','greeting','brilliant','celebrate','great','tricky','think','curious','approve','encourage','idle','talk'];
 const removed=['winkLeft','winkRight','blep','eyeSmile','squash','bodyBend','leftFlop','rightFlop','breathe','leftReach','rightReach','hug','wing'];
 const bounds={
   mouth:[0,1],blink:[0,1],lookX:[-1,1],leftWing:[0,1.35],rightWing:[0,1.35],leftElbow:[-2.2,2.2],rightElbow:[-2.2,2.2],

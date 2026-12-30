@@ -25,28 +25,28 @@ try{
     const {coachPoseAt,COACH_REACTION_DURATIONS}=await import('./lib/coach-puppet.js');
     const load=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;});
     const surface=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-    const face=surface(1200,650),full=surface(1200,760),fc=face.getContext('2d'),bc=full.getContext('2d');
+    const face=surface(1200,650),full=surface(1200,760),fc=face.getContext('2d',{willReadFrequently:true}),bc=full.getContext('2d',{willReadFrequently:true});
     for(const ctx of[fc,bc]){ctx.fillStyle='#24251f';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.fillStyle='#f3ebd9';ctx.font='bold 22px Arial';ctx.textAlign='center';}
     const results=[];window.facePuppets={};
     for(let i=0;i<ids.length;i++){
       const id=ids[i],portrait=await load(coachPortraitUrl(id)),base=await load(coachPuppetUrl(id)),puppet=createCoachPuppet(base,document,id);window.facePuppets[id]=puppet;
       const x=(i%3)*400,y=Math.floor(i/3)*325;fc.fillStyle='#f3ebd9';fc.fillText(names[i],x+200,y+32);fc.drawImage(portrait,415,245,420,280,x+10,y+52,380,253);
       const col=i*200;bc.fillStyle='#f3ebd9';bc.font='bold 18px Arial';bc.fillText(names[i],col+100,31);bc.drawImage(portrait,350,80,570,1120,col,48,200,393);
-      const staticCanvas=surface(1254,1254),animated=surface(1254,1254);staticCanvas.getContext('2d').drawImage(portrait,0,0);drawCoachPuppet(animated.getContext('2d'),puppet,{});
-      const a=staticCanvas.getContext('2d').getImageData(415,245,420,280).data,b=animated.getContext('2d').getImageData(415,245,420,280).data;
+      const staticCanvas=surface(1254,1254),animated=surface(1254,1254);staticCanvas.getContext('2d',{willReadFrequently:true}).drawImage(portrait,0,0);drawCoachPuppet(animated.getContext('2d',{willReadFrequently:true}),puppet,{});
+      const a=staticCanvas.getContext('2d',{willReadFrequently:true}).getImageData(415,245,420,280).data,b=animated.getContext('2d',{willReadFrequently:true}).getImageData(415,245,420,280).data;
       let different=0,max=0;for(let p=0;p<a.length;p+=4){let delta=0;for(let c=0;c<4;c++)delta=Math.max(delta,Math.abs(a[p+c]-b[p+c]));max=Math.max(max,delta);if(delta>18)different++;}
       const neutral=animated.toDataURL();const states=[];
       for(const [index,pose]of[{blink:1},{lookX:-1,lookY:1,mouth:.7},{lookX:1,lookY:-1,mouth:1}].entries()){
-        animated.getContext('2d').clearRect(0,0,1254,1254);drawCoachPuppet(animated.getContext('2d'),puppet,pose);
+        animated.getContext('2d',{willReadFrequently:true}).clearRect(0,0,1254,1254);drawCoachPuppet(animated.getContext('2d',{willReadFrequently:true}),puppet,pose);
         if(index===2)bc.drawImage(animated,415,245,420,280,col+4,465,192,128);
         states.push(animated.toDataURL());
       }
       results.push({id,different,max,neutral,states});
     }
-    window.renderEvilFrame=progress=>{const c=surface(480,560),ctx=c.getContext('2d');ctx.fillStyle='#24251f';ctx.fillRect(0,0,480,560);ctx.fillStyle='#f3ebd9';ctx.font='bold 24px Arial';ctx.textAlign='center';ctx.fillText('Evil Meowl',240,35);const segment=Math.floor(progress/3.2),p=(progress%3.2)/3.2;ctx.save();ctx.translate(-10,60);ctx.scale(.4,.4);drawCoachPuppet(ctx,window.facePuppets.evil,coachPoseAt(segment%2?'talk':'signature',p*COACH_REACTION_DURATIONS[segment%2?'talk':'signature'],'evil',segment%2?0:1));ctx.restore();return c.toDataURL();};
+    window.renderEvilFrame=progress=>{const c=surface(480,560),ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#24251f';ctx.fillRect(0,0,480,560);ctx.fillStyle='#f3ebd9';ctx.font='bold 24px Arial';ctx.textAlign='center';ctx.fillText('Evil Meowl',240,35);const segment=Math.floor(progress/3.2),p=(progress%3.2)/3.2;ctx.save();ctx.translate(-10,60);ctx.scale(.4,.4);drawCoachPuppet(ctx,window.facePuppets.evil,coachPoseAt(segment%2?'talk':'signature',p*COACH_REACTION_DURATIONS[segment%2?'talk':'signature'],'evil',segment%2?0:1));ctx.restore();return c.toDataURL();};
     let comparison=null;
     if(beforeData){
-      const sheet=surface(960,550),ctx=sheet.getContext('2d');ctx.fillStyle='#24251f';ctx.fillRect(0,0,960,550);ctx.fillStyle='#f3ebd9';ctx.font='bold 24px Arial';ctx.textAlign='center';
+      const sheet=surface(960,550),ctx=sheet.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#24251f';ctx.fillRect(0,0,960,550);ctx.fillStyle='#f3ebd9';ctx.font='bold 24px Arial';ctx.textAlign='center';
       const images=[await load(beforeData),await load(coachPortraitUrl('evil'))];
       for(let i=0;i<2;i++){ctx.fillText(i?'Refined Evil Meowl':'Previous Evil Meowl',i*480+240,36);ctx.drawImage(images[i],410,100,430,440,i*480+20,70,440,450);}
       comparison=sheet.toDataURL();

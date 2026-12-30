@@ -1,8 +1,8 @@
-import { COACH_WING_GEOMETRY } from './coach-wing-kinematics.js';
+import { COACH_WING_GRIP_POINTS, coachWingGrip } from './coach-wing-kinematics.js';
 
 const finite=(value,low,high)=>Math.max(low,Math.min(high,Number.isFinite(value)?value:0));
 export const EVIL_PITCHFORK_REST=Object.freeze({leftWing:.18,leftElbow:-1.55});
-export const EVIL_PITCHFORK_GRIP=Object.freeze([450,925]);
+export const EVIL_PITCHFORK_GRIP=COACH_WING_GRIP_POINTS.left;
 
 // One shared drawing supplies both the static portrait and its held prop.
 // Coordinates are local to the opaque feather grip; that anchor never drifts.
@@ -25,12 +25,9 @@ export function resolveEvilPitchforkPose(source={}){
 
 /** A restrained carrying angle keeps the tines outside the face silhouette. */
 export function coachPitchforkTransform(pose=EVIL_PITCHFORK_REST){
-  const {shoulder,elbow}=COACH_WING_GEOMETRY.left;
-  const bend=-finite(pose.leftElbow,-2.2,2.2),wing=finite(pose.leftWing,0,1.35);
-  const dx=EVIL_PITCHFORK_GRIP[0]-elbow[0],dy=EVIL_PITCHFORK_GRIP[1]-elbow[1];
-  const x=elbow[0]+dx*Math.cos(bend)-dy*Math.sin(bend)-shoulder[0];
-  const y=elbow[1]+dx*Math.sin(bend)+dy*Math.cos(bend)-shoulder[1];
-  return {x:shoulder[0]+x*Math.cos(wing)-y*Math.sin(wing),y:shoulder[1]+x*Math.sin(wing)+y*Math.cos(wing),angle:-.06-(wing-EVIL_PITCHFORK_REST.leftWing)*.12};
+  const [x,y]=coachWingGrip(pose,'left');
+  const wing=finite(pose.leftWing,0,1.35);
+  return {x,y,angle:-.06-(wing-EVIL_PITCHFORK_REST.leftWing)*.12};
 }
 
 export function drawCoachPitchfork(context,pose=EVIL_PITCHFORK_REST){

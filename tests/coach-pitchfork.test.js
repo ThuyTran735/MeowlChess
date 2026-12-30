@@ -11,11 +11,13 @@ const world=(point,pose)=>{const p=rotate([point[0]-626,point[1]-1150],pose.tilt
 const bounds=[[-58,-425],[58,-425],[-58,-300],[58,-300],[-12,320],[12,320]];
 
 test('the pitchfork stays inside the bent feather grip with visible shaft above and below throughout every Evil action',()=>{
+  const tipAtRest=coachWingTip({},'left');
+  assert.deepEqual(EVIL_PITCHFORK_GRIP.map((value,i)=>value-tipAtRest[i]),[8,-30]);
   let frames=0;
   for(const [kind,duration]of Object.entries(COACH_REACTION_DURATIONS))for(let take=0;take<coachAnimationTakeCount(kind,'evil');take++)for(let tick=0;tick<=64;tick++){
     const raw=coachPoseAt(kind,duration*tick/64,'evil',take),resolved=resolveCoachWingPose(raw,'evil'),pose=resolveEvilPitchforkPose(resolved),hold=coachPitchforkTransform(pose);
     const tip=coachWingTip(pose,'left');
-    assert(Math.abs(Math.hypot(hold.x-tip[0],hold.y-tip[1])-Math.hypot(EVIL_PITCHFORK_GRIP[0]-442,EVIL_PITCHFORK_GRIP[1]-955))<1e-9,'The shaft stays30px inside the feather end, never balanced on its tip.');
+    assert(Math.abs(Math.hypot(hold.x-tip[0],hold.y-tip[1])-Math.hypot(8,30))<1e-9,'The shaft stays inside the feather end throughout the pose.');
     assert(pose.leftElbow<-1.4&&pose.leftElbow>-1.7,'The carrying wing must visibly bend across the upright shaft.');
     assert(hold.y>650&&hold.y<850,'The grip sits at chest height instead of beside the feet.');
     for(const key of ['rightWing','rightElbow','headTilt','headNod','mouth','blink','leftEar','rightEar','leftStep','rightStep'])assert.equal(pose[key],resolved[key],key+' keeps its authored action.');
@@ -28,7 +30,7 @@ test('the pitchfork stays inside the bent feather grip with visible shaft above 
     }
     frames++;
   }
-  assert.equal(frames,70*65);
+  assert.equal(frames,73*65);
 });
 
 test('rest, reaction endpoints, and static SVG use the same neutral held prop',()=>{

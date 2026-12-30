@@ -34,6 +34,8 @@ try {
   const result = await page.evaluate(async () => {
     const { createCoachPuppet, drawCoachPuppet, coachPoseAt, COACH_REACTION_DURATIONS: durations } = await import('/lib/coach-puppet.js');
     const { coachPuppetUrl } = await import('/lib/coach-portraits.js');
+    const { drawMeowlLayer } = await import('/lib/coach-action-renderer.js');
+    const { drawCoachGarment } = await import('/lib/coach-garment-art.js');
     const ids = ['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil'];
     const puppets = [], images = [];
     const canvas = (width = 1254, height = width) => { const value = document.createElement('canvas'); value.width = width; value.height = height; return value; };
@@ -43,14 +45,17 @@ try {
     }
     const paint = (index, pose = {}, bodyOnly = false) => {
       const value = canvas(), ctx = value.getContext('2d', { willReadFrequently: true });
-      if (bodyOnly) { const part = puppets[index].rigid.body; ctx.drawImage(part.canvas, part.x, part.y); }
+      if (bodyOnly && drawMeowlLayer) drawMeowlLayer(ctx, ids[index], 'body', pose);
+      else if (bodyOnly) { // Support --baseline with a pre-vector reference build.
+        const part = puppets[index].rigid.body; ctx.drawImage(part.canvas, part.x, part.y);
+      }
       else drawCoachPuppet(ctx, puppets[index], pose);
       return value;
     };
     // Probe the anatomical interior, not the moving wing or its clipping mask.
-    const ranges = [[620,470,790],[660,458,805],[700,458,807],[740,460,807],[780,465,805],[820,470,800],[860,480,792],[900,494,780],[940,515,758]];
+    const ranges = [[620,555,697],[660,517,735],[700,485,767],[740,473,779],[780,470,782],[820,475,777],[860,488,764],[900,512,740],[925,552,700]];
     function holes(value, pose = {}) {
-      const pixels = value.getContext('2d').getImageData(0, 0, 1254, 1254).data, bad = [];
+      const pixels = value.getContext('2d',{willReadFrequently:true}).getImageData(0, 0, 1254, 1254).data, bad = [];
       const angle = pose.tilt || 0;
       for (const [y,left,right] of ranges) for (let x=left; x<=right; x+=4) {
         const dx=x-626,dy=y-1150;
@@ -71,47 +76,55 @@ try {
     }
     // A bare torso must have recognisable feather ink, not just many nearly
     // identical tan pixels. These flank interiors are exposed by a raised wing.
-    const body=paint(0,{},true).getContext('2d').getImageData(0,0,1254,1254).data;
-    const feathers=[];
-    for(const [side,left,right] of [['left',462,492],['right',768,802]]) for(const [top,bottom] of [[650,720],[730,800],[810,880]]) {
+    const body=paint(0,{},true).getContext('2d',{willReadFrequently:true}).getImageData(0,0,1254,1254).data;
+    const feathers=[],shirts=[];
+    function flank(pixels,side,y) {
+      const step=side==='left'?1:-1;
+      let edge=side==='left'?350:900;
+      while((626-edge)*step>0 && pixels[(y*1254+edge)*4+3]<245)edge+=step;
+      return {edge,step};
+    }
+    for(const side of ['left','right']) for(const [top,bottom] of [[665,735],[735,805],[805,875]]) {
       let ink=0,opaque=0,low=255,high=0;
-      for(let y=top;y<bottom;y++)for(let x=left;x<right;x++) {
-        const i=(y*1254+x)*4;if(body[i+3]<245)continue;
-        const light=body[i]*.2126+body[i+1]*.7152+body[i+2]*.0722;
-        opaque++;if(light<115)ink++;low=Math.min(low,light);high=Math.max(high,light);
+      for(let y=top;y<bottom;y++){
+        const {edge,step}=flank(body,side,y);
+        for(let inset=13;inset<77;inset++) {
+          const i=(y*1254+edge+step*inset)*4;if(body[i+3]<245)continue;
+          const light=body[i]*.2126+body[i+1]*.7152+body[i+2]*.0722;
+          opaque++;if(light<125)ink++;low=Math.min(low,light);high=Math.max(high,light);
+        }
       }
       feathers.push({side,top,ink,opaque,contrast:high-low});
     }
-    // Clothing must cover the full flank above its hem, including the outer
-    // strip missed by the old narrow coat. Folds may shade the fabric, but its
-    // hue must still match the costume: gold and charcoal fur are also opaque.
-    const shirtColors={owl:[101,125,145],paws:[63,76,101],mellow:[157,137,159],scout:[115,133,104],evil:[133,45,58]};
-    const shirtPoints=[['left',455,740],['left',460,810],['left',467,875],['left',472,900],['right',823,780],['right',825,830],['right',825,875],['right',823,900]];
-    const shirts=[];
+    // Compare each flank with the costume painted in isolation, starting
+    // inside the contour ink. No hardcoded RGB values or old clip bounds.
     for(let index=1;index<ids.length;index++) {
-      const pixels=paint(index,{},true).getContext('2d').getImageData(0,0,1254,1254).data;
-      const expected=shirtColors[ids[index]];
-      for(const [side,x,y]of shirtPoints) {
-        let mismatch=0,maxDifference=0;
-        for(let py=y-2;py<=y+2;py++)for(let px=x-2;px<=x+2;px++) {
-          const at=(py*1254+px)*4,actual=[...pixels.subarray(at,at+3)];
-          const shade=actual.reduce((sum,value,c)=>sum+value*expected[c],0)/expected.reduce((sum,value)=>sum+value*value,0);
-          const difference=Math.max(...expected.map((value,c)=>Math.abs(value*shade-actual[c])));
-          const sameHue=expected.every((value,c)=>expected.every((other,d)=>Math.abs(value-other)<12||Math.sign(value-other)*(actual[c]-actual[d])>=Math.abs(value-other)*.45));
-          maxDifference=Math.max(maxDifference,difference);
-          if(pixels[at+3]<245||shade<.68||shade>1.2||difference>10||!sameHue)mismatch++;
+      const garment=canvas().getContext('2d',{willReadFrequently:true});
+      drawCoachGarment(garment,ids[index]);
+      const cloth=garment.getImageData(0,0,1254,1254).data;
+      const pixels=paint(index,{},true).getContext('2d',{willReadFrequently:true}).getImageData(0,0,1254,1254).data;
+      for(const side of ['left','right'])for(const top of [700,745,790,835]){
+        let uncovered=0,mismatch=0,count=0;
+        for(let y=top;y<top+45;y++){
+          const {edge,step}=flank(pixels,side,y);
+          for(let inset=15;inset<47;inset++){
+            const at=(y*1254+edge+step*inset)*4;
+            count++;
+            if(cloth[at+3]<245 || pixels[at+3]<245)uncovered++;
+            else if([0,1,2].some(c=>Math.abs(pixels[at+c]-cloth[at+c])>12))mismatch++;
+          }
         }
-        shirts.push({id:ids[index],side,x,y,mismatch,maxDifference});
+        shirts.push({id:ids[index],side,top,count,uncovered,mismatch});
       }
     }
     // The torso and intact thighs should meet in one continuous silhouette.
     // A large one-row jump catches the old rectangular wing-cut notch.
     const contours=[];
     for(let index=0;index<ids.length;index++) {
-      const pixels=paint(index,{},true).getContext('2d').getImageData(0,0,1254,1254).data;
+      const pixels=paint(index,{},true).getContext('2d',{willReadFrequently:true}).getImageData(0,0,1254,1254).data;
       for(const side of ['left','right']) {
         const edges=[];
-        for(let y=900;y<=1030;y++) {
+        for(let y=790;y<=915;y++) {
           let x=side==='left'?360:900;const step=side==='left'?1:-1;
           while(x>350&&x<915&&pixels[(y*1254+x)*4+3]<245)x+=step;
           edges.push(x);
@@ -119,19 +132,58 @@ try {
         const jumps=edges.slice(1).map((x,i)=>Math.abs(x-edges[i]));
         const outward=edges.map(x=>side==='right'?x:-x);let narrow=outward[0],notch=0;
         for(const x of outward){narrow=Math.min(narrow,x);notch=Math.max(notch,x-narrow);}
-        contours.push({id:ids[index],side,maxRowJump:Math.max(...jumps),atY:901+jumps.indexOf(Math.max(...jumps)),outwardNotch:notch});
+        contours.push({id:ids[index],side,maxRowJump:Math.max(...jumps),atY:791+jumps.indexOf(Math.max(...jumps)),outwardNotch:notch});
       }
     }
-    const resting=[];
-    for(let index=0;index<5;index++) {
-      const reference=canvas(),rc=reference.getContext('2d');rc.drawImage(images[index],0,0);
-      const original=rc.getImageData(0,0,1254,1254).data;
-      const rendered=paint(index).getContext('2d').getImageData(0,0,1254,1254).data;
-      let differences=0;
-      for(let y=580;y<1035;y++)for(let x=350;x<915;x++) {const at=(y*1254+x)*4;if([0,1,2,3].some(c=>Math.abs(original[at+c]-rendered[at+c])>8))differences++;}
-      resting.push({id:ids[index],differences});
+    // Compare the matched wings before the breast covers the far feathers.
+    // Matching tip coordinates alone cannot detect a narrower feather fan.
+    const balance=[];
+    if(drawMeowlLayer) for(const [wing,elbow] of [[0,0],[.55,0],[1.3,0],[.5,1.1]]) {
+      const pose={leftWing:wing,rightWing:wing,leftElbow:elbow,rightElbow:elbow};
+      const [left,right]=['leftWing','rightWing'].map(layer=>{
+        const ctx=canvas().getContext('2d',{willReadFrequently:true});
+        if(layer==='leftWing'){ctx.translate(2*626,0);ctx.scale(-1,1);}
+        drawMeowlLayer(ctx,'meowl',layer,pose);
+        return ctx.getImageData(0,0,1254,1254).data;
+      });
+      let visible=0,differences=0;
+      for(let i=0;i<left.length;i+=4){
+        if(left[i+3]<128&&right[i+3]<128) continue;
+        visible++;
+        for(let c=0;c<4;c++) if(Math.abs(left[i+c]-right[i+c])>32){differences++;break;}
+      }
+      balance.push({wing,elbow,visible,differences});
     }
-    const sheet=canvas(1560,1320),ctx=sheet.getContext('2d');
+    // Look at the complete silhouette too. At rest the breast should hide
+    // more of the far wing. When raised, both feather fans should be clear.
+    const visibleWings=[];
+    if(drawMeowlLayer) for(const wing of [0,1.25]) {
+      const pose={leftWing:wing,rightWing:wing};
+      const full=paint(0,pose).getContext('2d').getImageData(0,0,1254,1254).data;
+      const ratios=['leftWing','rightWing'].map(layer=>{
+        const ctx=canvas().getContext('2d');
+        drawMeowlLayer(ctx,'meowl',layer,pose);
+        const pixels=ctx.getImageData(0,0,1254,1254).data;
+        let total=0,shown=0;
+        for(let i=0;i<pixels.length;i+=4) {
+          if(pixels[i+3]<250 || pixels[i]>215)continue;
+          total++;
+          if(full[i]===pixels[i] && full[i+1]===pixels[i+1] && full[i+2]===pixels[i+2])shown++;
+        }
+        return shown/total;
+      });
+      visibleWings.push(ratios);
+    }
+    const resting=[];
+    for(let index=0;index<ids.length;index++) {
+      const reference=canvas(),rc=reference.getContext('2d',{willReadFrequently:true});rc.drawImage(images[index],0,0);
+      const original=rc.getImageData(0,0,1254,1254).data;
+      const rendered=paint(index).getContext('2d',{willReadFrequently:true}).getImageData(0,0,1254,1254).data;
+      let differences=0,visible=0;
+      for(let y=580;y<1035;y++)for(let x=350;x<915;x++) {const at=(y*1254+x)*4;if(original[at+3]||rendered[at+3])visible++;if([0,1,2,3].some(c=>Math.abs(original[at+c]-rendered[at+c])>32))differences++;}
+      resting.push({id:ids[index],differences,visible});
+    }
+    const sheet=canvas(1560,1320),ctx=sheet.getContext('2d',{willReadFrequently:true});
     ctx.fillStyle='#202320';ctx.fillRect(0,0,sheet.width,sheet.height);
     for(let index=0;index<6;index++) {
       const x=index*260;
@@ -144,7 +196,7 @@ try {
       ctx.drawImage(paint(index,coachPoseAt('signature',durations.signature*.45,ids[index],0)),280,60,720,1160,x+5,847,250,403);
     }
     document.body.append(sheet);
-    const motion=canvas(900,900),mc=motion.getContext('2d');
+    const motion=canvas(900,900),mc=motion.getContext('2d',{willReadFrequently:true});
     const names=['Meowl','Professor Meowl','Captain Paws','Mellow Meowl','Scout Meowl','Evil Meowl'];
     window.previewFrame = frame => {
       mc.fillStyle='#202320';mc.fillRect(0,0,900,900);
@@ -158,7 +210,7 @@ try {
       }
       return motion.toDataURL('image/png').split(',')[1];
     };
-    return {checks,feathers,shirts,contours,resting};
+    return {checks,feathers,shirts,contours,resting,balance,visibleWings};
   });
   await mkdir(output,{recursive:true});
   const tag=baseline?'before':'after';
@@ -176,8 +228,16 @@ try {
       assert(samples.filter(item=>item.ink>=30&&item.contrast>50).length>=2,`${side} flank needs visible feather markings across its height, not a flat fill`);
       for(const sample of samples)assert(sample.ink/sample.opaque<.45,`${side} flank at y=${sample.top} is overpainted with dark ink instead of separate feather markings`);
     }
-    for(const check of result.resting)assert.equal(check.differences,0,`${check.id} resting torso must keep the approved illustration`);
-    for(const check of result.shirts)assert.equal(check.mismatch,0,`${check.id} ${check.side} flank at ${check.x},${check.y} must show shirt material under the lifted wing`);
+    assert.equal(result.balance.length,4);
+    for(const check of result.balance)assert(check.visible>0&&check.differences<check.visible*.002,'Meowl wings must have matching silhouettes before the chest overlap. '+JSON.stringify(check));
+    const [[far,near],raised]=result.visibleWings;
+    assert(far>.1 && near>far+.15,'Folded wings should reflect the slight turn of the chest. '+JSON.stringify(result.visibleWings));
+    assert(raised.every(amount=>amount>.85),'Raised wings must clear the chest. '+JSON.stringify(raised));
+    for(const check of result.resting)assert(check.differences<check.visible*.002,check.id+' resting torso must match the portrait. '+JSON.stringify(check));
+    for(const check of result.shirts){
+      assert.equal(check.uncovered,0,'Garment must cover the whole flank. '+JSON.stringify(check));
+      assert(check.mismatch<check.count*.01,'Garment must keep its color and detail beneath each wing. '+JSON.stringify(check));
+    }
     for(const check of result.contours) {
       assert(check.maxRowJump<14,`${check.id} ${check.side} hip has a sharp cut-out step at y=${check.atY}`);
       assert(check.outwardNotch<=6,`${check.id} ${check.side} hip narrows then abruptly widens beneath the wing cut`);

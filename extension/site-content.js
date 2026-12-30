@@ -99,10 +99,10 @@
     })).catch(() => {});
     return stateWrite;
   }
-  function forgetSelection() {
+  function forgetSelection(preserveJob = false) {
     const previous = selection;
     selection = freshSelection = null; panelState = 'open'; stateRevision++;
-    stateWrite = stateWrite.catch(() => {}).then(() => release(previous));
+    if (!preserveJob) stateWrite = stateWrite.catch(() => {}).then(() => release(previous));
   }
   function collapsed(value) {
     if (!host || !body) return;
@@ -536,7 +536,8 @@
       gameExportIssue = null; unavailableGame = null;
       if (host?.dataset.state === 'unavailable') clearPanel();
       const target = specificGameUrl();
-      if (target && target !== selection?.gameUrl) {
+      const unknownGame = source === 'chesscom' && !target && !botPage() && /^\/(?:analysis\/)?game(?:\/|$)/.test(current);
+      if (unknownGame || (target && target !== selection?.gameUrl)) {
         forgetSelection(); clearPanel(); clearLauncher(); dismissed = null;
       }
       baseline = completedUrl = null; baselineKnown = false;
@@ -593,11 +594,24 @@
       if (host && !frame && !botPage()) waiting();
       await stateWrite;
       if (!enabled || document.hidden || started !== generation) return;
-      const reply = await send('meowl:site-check', {
-        ...(fresh ? { fresh: true, token: fresh.token, panelGeneration: fresh.panelGeneration } : {}),
+      const lookup = handle => send('meowl:site-check', {
+        ...(handle ? { fresh: true, token: handle.token, panelGeneration: handle.panelGeneration } : {}),
         ...(completion ? { refreshCompleted: true } : {}),
         ...(manualRetry ? { manualRetry: true } : {}),
       });
+      let reply = await lookup(fresh);
+      if (fresh && reply?.status === 'expired') {
+        // A loading event can suspend the panel just before a new round ends.
+        // Check in as the active document before retrying the same selection.
+        const current = () => enabled && !document.hidden && started === generation && pageKey() === checkedRoute;
+        if (!current()) return;
+        const renewed = await lookup();
+        if (!current()) return;
+        if (renewed?.status === 'ready' && renewed.resumed && renewed.source === source &&
+            renewed.token === fresh.token && renewed.gameUrl === fresh.gameUrl) {
+          reply = await lookup(renewed);
+        } else reply = renewed;
+      }
       if (enabled && started !== generation && completionRefresh && completionRefresh !== completion &&
           checkedRoute === route && checkedUsername === username && liveLobby() && reply?.status === 'ready') {
         // The initial lobby lookup can create an older-game job after the new
@@ -659,7 +673,9 @@
     }
   }
   function stop(preserve = false) {
-    if (!preserve) forgetSelection();
+    // A cached document must ask the broker for the current tab selection on
+    // pageshow, without releasing it through a handle kept from pagehide.
+    forgetSelection(preserve);
     resetRetry(); completionRefresh = null; enabled = false; generation++; clearTimeout(timer); clearTimeout(debounce); clearInterval(routeTimer); observer?.disconnect(); observer = null; clearPanel(); clearLauncher();
     reconnecting = null; reconnectTimes = [];
   }

@@ -91,7 +91,7 @@ test('brief topic answers retain ending uncertainty, category counts and score p
 });
 
 test('coach profiles are distinct and only change presentation of the same facts', () => {
-  assert.equal(COACHES.length, 7);
+  assert.equal(COACHES.length, 9);
   assert.equal(new Set(COACHES.map(item => item.id)).size, COACHES.length);
   const input = withError(fixture(), 3);
   const answers = COACHES.map(coach => answerCoach({ ...input, question: 'Summarize this game', coach: coach.id }));
@@ -512,9 +512,11 @@ test('label definitions and specific move questions do not turn into category se
   assert.match(answerCoach({ ...invalid, question: 'Show brilliants' }).text, /completed game first/);
 });
 
-test('all Meowl personalities provide valid chat and walkthrough wording for every grade', () => {
-  assert.deepEqual(COACHES.map(coach => coach.id), ['meowl', 'baby', 'owl', 'paws', 'mellow', 'scout', 'evil']);
+test('all coaches provide valid chat and walkthrough wording for every grade', () => {
+  assert.deepEqual(COACHES.map(coach => coach.id), ['meowl', 'baby', 'owl', 'paws', 'mellow', 'scout', 'meimei', 'ayebruh', 'evil']);
   assert.equal(COACHES.find(coach => coach.id === 'owl').name, 'Professor Meowl');
+  assert.equal(COACHES.find(coach => coach.id === 'meimei').name, 'Mei Mei');
+  assert.equal(COACHES.find(coach => coach.id === 'ayebruh').name, 'Chíp');
   const input = ratingFixture();
   for (const coach of COACHES) {
     for (const question of ['Summarize this game', 'What should I practice?', 'What was my biggest mistake?', 'Why was this move rated this way?', 'Show brilliants']) {

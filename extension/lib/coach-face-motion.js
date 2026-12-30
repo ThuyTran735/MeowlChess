@@ -1,5 +1,15 @@
+import { trickyBlinkCenter } from './coach-tricky-motion.js';
+
 const FACE_LIMITS = Object.freeze({ lookX: [-1, 1], lookY: [-1, 1], headTilt: [-.1, .1], headNod: [-8, 8], blink: [0, 1] });
-const COACHES = new Set(['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby']);
+const COACHES = new Set(['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby', 'meimei', 'ayebruh']);
+// Direction, energy and timing of the chin lift in a greeting or celebration.
+const EXPRESSION = {
+  meowl: { lean: -.06, lift: 5, peak: .35 }, owl: { lean: -.035, lift: 3, peak: .43 },
+  paws: { lean: .052, lift: 6, peak: .3 }, mellow: { lean: .043, lift: 3, peak: .47 },
+  scout: { lean: -.072, lift: 5, peak: .32 }, evil: { lean: .063, lift: 4, peak: .44 },
+  baby: { lean: -.065, lift: 5, peak: .38 }, meimei: { lean: .055, lift: 4, peak: .34 },
+  ayebruh: { lean: .082, lift: 6, peak: .41 },
+};
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
 const smooth = (start, end, value) => {
@@ -17,8 +27,12 @@ const variationValue = (take, text) => {
 };
 const blinkCenters = new Map();
 function authoredBlinkCenter(kind, coach, variation) {
+  // Blink once the cursor has landed, keeping the swat in view.
+  if (coach === 'meimei' && kind === 'play' && variation === 2) return .8;
+  if (coach === 'ayebruh' && kind === 'play') return [.78, .43, .81, .65][variation] ?? null;
   if (!Object.hasOwn(COACH_ANIMATION_LABELS, kind) || kind === 'talk') return null;
   const count = coachAnimationTakeCount(kind, coach), take = ((variation % count) + count) % count;
+  if (kind === 'tricky') return trickyBlinkCenter(coach, take);
   const key = `${coach}/${kind}/${take}`;
   if (blinkCenters.has(key)) return blinkCenters.get(key);
   const samples = [];
@@ -109,7 +123,8 @@ export function animateCoachFace(kind, input, progress, coachId = 'meowl', varia
 
   const left = clamp(finite(pose.leftWing), 0, 1.35), right = clamp(finite(pose.rightWing), 0, 1.35);
   const difference = right - left, raised = Math.max(left, right);
-  const handAttention = smooth(.035, .5, Math.abs(difference)) * (1 - occupied);
+  // Cats track a target independently of the paw they lift.
+  const handAttention = coach === 'meimei' || coach === 'ayebruh' ? 0 : smooth(.035, .5, Math.abs(difference)) * (1 - occupied);
   const direction = clamp(difference * 1.1, -.72, .72);
   const height = .15 - .5 * smooth(.3, 1.15, raised);
   // A salute/high-five gets a glance toward the moving wing. Two equally raised
@@ -128,8 +143,25 @@ export function animateCoachFace(kind, input, progress, coachId = 'meowl', varia
     const space = 1 - smooth(0, threshold, Math.abs(pose[key]));
     pose[key] += value * space * quiet;
   };
-  if (kind === 'think' || kind === 'curious') {
-    const lean = { meowl: -.045, owl: -.028, paws: .028, mellow: .035, scout: -.05, evil: .045, baby: -.035 }[coach];
+  const welcome = kind === 'greeting';
+  const delight = kind === 'brilliant' || kind === 'celebrate';
+  if (welcome || delight) {
+    // Gather, lift the chin into the gesture, then catch up with a lighter
+    // settling nod. Preserve deliberate bows, pointing and attention to props.
+    const { lean, lift, peak } = EXPRESSION[coach];
+    const apex = peak + accent * .03;
+    const gather = beat(time, .015, .12, apex);
+    const rise = beat(time, .12, apex, .69);
+    const settle = beat(time, .56, .75, .96);
+    const energy = kind === 'brilliant' ? 1 : .75;
+    addIfQuiet('headNod', lift * energy * (.5 * gather - rise + .56 * settle), 5);
+    addIfQuiet('headTilt', lean * energy * (rise - .42 * settle), .065);
+    addIfQuiet('lookY', -.32 * beat(time, .075, apex - .08, .54), .3);
+  } else if (kind === 'tricky') {
+    // A quick look up at the discovery, then eye contact before the wings settle.
+    addIfQuiet('lookY', .19 * beat(time,.12,.25,.41) - .39 * beat(time,.4,.53,.7), .32);
+  } else if (kind === 'think' || kind === 'curious') {
+    const lean = { meowl: -.045, owl: -.028, paws: .028, mellow: .035, scout: -.05, evil: .045, baby: -.035, meimei: .045, ayebruh: .063 }[coach];
     addIfQuiet('headTilt', lean * beat(time, .055, .24 + accent * .035, .82), .04);
     addIfQuiet('lookY', -.14 * beat(time, .04, .18, .5), .3);
   } else if (kind === 'approve' || kind === 'great') {
@@ -149,10 +181,13 @@ export function animateCoachFace(kind, input, progress, coachId = 'meowl', varia
   // Let otherwise quiet eyes notice the same thing as the ears/head, then
   // return to eye contact. Held objects, deliberate scans and two-wing gestures
   // keep their authored attention; this does not add another head/body bob.
-  const gazeStart = .13 + timing * .18;
-  const glance = smooth(gazeStart, gazeStart + .09, time) * (1 - smooth(gazeStart + .27, gazeStart + .46, time));
+  const gazeStart = .1 + timing * .16;
+  // A fast acquisition and slower return. Keep the eyes on the viewer while
+  // greeting, and leave deliberate double takes in charge of their reversals.
+  const glance = smooth(gazeStart, gazeStart + 105 / duration, time)
+    * (1 - smooth(gazeStart + .23, gazeStart + .23 + 185 / duration, time));
   const sharedGesture = smooth(.2, .65, Math.min(left, right));
-  const gazeSpace = (1 - occupied) * (1 - handAttention) * (1 - sharedGesture);
+  const gazeSpace = (kind === 'tricky' ? 0 : welcome ? .5 : 1) * (1 - occupied) * (1 - handAttention) * (1 - sharedGesture);
   const hearing = finite(pose.rightEar) - finite(pose.leftEar);
   const headHint = clamp(pose.headTilt * 5 + hearing * .9, -.36, .36);
   const sign = directionSeed < .5 ? -1 : 1;
@@ -172,10 +207,14 @@ export function animateCoachFace(kind, input, progress, coachId = 'meowl', varia
   // Coalesce with the authored closure instead of stacking another rapid blink.
   // No mouth or prop timing changes.
   const thoughtful = kind === 'think' || kind === 'curious';
-  const close = coach === 'mellow' ? 85 : 70, held = coach === 'mellow' ? 105 : 90;
-  const open = coach === 'mellow' ? 135 : 110;
+  const relaxed = coach === 'mellow' || coach === 'meimei';
+  const close = relaxed ? 85 : 70, held = relaxed ? 105 : 90;
+  const open = relaxed ? 135 : 110;
   const authored = authoredBlinkCenter(kind, coach, take);
-  const center = authored === null ? (thoughtful ? .24 + timing * .13 : .35 + timing * .35)
+  // Keep the eyes open for the greeting or discovery. Blink on the recovery.
+  const fallback = thoughtful ? .24 + timing * .13
+    : welcome || delight || kind === 'great' ? .61 + timing * .12 : .35 + timing * .35;
+  const center = authored === null ? fallback
     : authored + (timing - .5) * 50 / duration;
   const point = clamp(center * duration, duration * .07 + close, duration * .93 - held - open);
   const blink = smooth(point - close, point, time * duration) * (1 - smooth(point + held, point + held + open, time * duration));

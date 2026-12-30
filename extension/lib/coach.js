@@ -8,6 +8,8 @@ import { getPhasePerformance } from './game-performance.js';
 import { recognizeOpening } from './openings.js';
 import { createCoachText } from './coach-notation.js';
 import { normalizeCoachPerspective, resolveCoachFocus } from './coach-focus.js';
+import { meiMeiObservation } from './coach-meimei-personality.js';
+import { ayeBruhObservation } from './coach-ayebruh-personality.js';
 
 import { COACHES, coachResponseText, coachStudyStep, coachMoveLead, coachMoveTask, coachTopicStep } from './coach-personalities.js';
 export { COACHES } from './coach-personalities.js';
@@ -50,9 +52,9 @@ function finishAnswer(answer, notation) {
   return resolved;
 }
 
-function response(text, { moves = [], suggestions = defaults, subjectPly, label, labels, counts, matchCount, coach = 'meowl', kind = '' } = {}) {
+function response(text, { moves = [], suggestions = defaults, subjectPly, label, labels, counts, matchCount, coach = 'meowl', kind = '', topic } = {}) {
   return {
-    text: coachResponseText(text, { coach, kind, ply: subjectPly, label }), moves: moves.slice(0, 4), suggestions: suggestions.slice(0, 3),
+    text: coachResponseText(text, { coach, kind, topic, ply: subjectPly, label }), moves: moves.slice(0, 4), suggestions: suggestions.slice(0, 3),
     ...(Number.isInteger(subjectPly) ? { subjectPly, ...(LABELS.has(label) ? { label } : {}) } : {}),
     ...(Array.isArray(labels) ? { labels: labels.filter(value => LABELS.has(value)) } : {}),
     ...(counts ? { counts } : {}), ...(Number.isInteger(matchCount) ? { matchCount } : {}),
@@ -177,12 +179,18 @@ function legalSuggestion(context, basePly) {
 
 function moveVoiceDetails(context, move, suggestion) {
   return {
-    ply: move.ply, label: move.label,
+    ply: move.ply, label: move.label, from: move.from, to: move.to,
     ending: move.ply === context.result.moves.length || move.san.endsWith('#'),
     inCheck: move.san.endsWith('+'), promotion: !!move.promotion, capture: !!move.captured, castle: /^O-O/.test(move.san),
     hasLine: !!suggestion, hasReply: suggestion?.moveCount > 1,
     alternative: !!suggestion && suggestion.uci !== `${move.from}${move.to}${move.promotion || ''}`,
   };
+}
+
+function moveObservation(context, move, coach) {
+  if (coach === 'meimei') return meiMeiObservation(move);
+  if (coach === 'ayebruh' && move.ply < context.result.moves.length) return ayeBruhObservation(move);
+  return '';
 }
 
 function moveAnswer(context, move, coach, better = false) {
@@ -197,6 +205,8 @@ function moveAnswer(context, move, coach, better = false) {
   if (suggestion) text += `\n\n${same ? 'The engine preferred the move played' : `The engine preferred ${suggestion.san}`} at this search time. ${context.brief ? 'Line starts' : 'Suggested line'}: ${suggestion.line}.${suggestion.truncated ? ' Only the legal part of the line is shown.' : ''}`;
   else text += '\n\nNo legal preferred move is available in the saved analysis. Try a deeper review.';
   if (move.label !== 'Tricky' && (!better || !same)) text += `\n\nAfter the played move: ${evidenceFor(context, move)}`;
+  const observation = moveObservation(context, move, coach);
+  if (observation) text += `\n\n${observation}`;
   if (!context.brief) text += `\n\n${coachMoveTask(coach, moveVoiceDetails(context, move, suggestion))}`;
   return response(text, { coach, kind: 'move', moves: [action(context, move)], subjectPly: move.ply, label: move.label, suggestions: [`Why was ${moveLabel(context, move)} rated ${move.label}?`, 'What should I practice?', 'Summarize this game'] });
 }
@@ -326,7 +336,7 @@ function phaseAnswer(context, side, question, coach) {
   const lines = phases.map(phase => `${phase.name}: ${[...(side === 'both' ? ['w', 'b'] : [side])].map(color => `${sideName(color)} ${phase[color].label ? `${phase[color].label} across ${phase[color].total} ${phase[color].total === 1 ? 'move' : 'moves'}` : 'has no moves in this phase'}`).join('; ')}.`);
   lines.push(context.brief ? 'These are estimates across each phase; one strong move does not erase its errors.' : 'These phase labels summarize the reviewed moves. They are estimates, and one strong move does not erase errors elsewhere in the phase.');
   if (!context.brief) lines.push(coachTopicStep(coach, 'phases'));
-  return response(lines.join('\n\n'), { coach, kind: 'facts', moves: phases.filter(phase => phase.firstPly).map(phase => action(context, context.result.moves[phase.firstPly - 1])) });
+  return response(lines.join('\n\n'), { coach, kind: 'facts', topic: 'phases', moves: phases.filter(phase => phase.firstPly).map(phase => action(context, context.result.moves[phase.firstPly - 1])) });
 }
 
 function materialAnswer(context, ply, coach) {
@@ -335,7 +345,7 @@ function materialAnswer(context, ply, coach) {
   let balance = 0;
   for (const piece of board.board().flat()) if (piece) balance += values[piece.type] * (piece.color === 'w' ? 1 : -1);
   const prefix = ply ? `After ${moveLabel(context, context.result.moves[ply - 1])}` : 'In the starting position';
-  return response(`${prefix}, ${balance ? `${sideName(balance > 0 ? 'w' : 'b')} has a material advantage of ${Math.abs(balance)} pawn-equivalents` : 'material is equal'}.${context.brief ? '' : ' This counts pawns as 1, knights and bishops as 3, rooks as 5, and queens as 9.'} Material alone does not determine who is winning.${context.brief ? '' : `\n\n${coachTopicStep(coach, 'material')}`}`, { coach, kind: 'facts', ...(ply ? { moves: [action(context, context.result.moves[ply - 1])], subjectPly: ply, label: context.result.moves[ply - 1].label } : {}) });
+  return response(`${prefix}, ${balance ? `${sideName(balance > 0 ? 'w' : 'b')} has a material advantage of ${Math.abs(balance)} pawn-equivalents` : 'material is equal'}.${context.brief ? '' : ' This counts pawns as 1, knights and bishops as 3, rooks as 5, and queens as 9.'} Material alone does not determine who is winning.${context.brief ? '' : `\n\n${coachTopicStep(coach, 'material')}`}`, { coach, kind: 'facts', topic: 'material', ...(ply ? { moves: [action(context, context.result.moves[ply - 1])], subjectPly: ply, label: context.result.moves[ply - 1].label } : {}) });
 }
 
 function keyMoments(context, side) {
@@ -426,7 +436,7 @@ function answerCoachResponse({ question, result, game, ply = 0, perspective = 'b
   }
   if (/\b(biggest|worst|largest|critical|turning point)\b/i.test(question) || /\b(?:what|where)\b.*\bwrong\b/i.test(question)) {
     const worst = worstMoves(context, side);
-    if (!worst.length) return response(`${side === 'both' ? 'Neither player has' : `${sideName(side)} has`} a move rated Inaccuracy, Mistake, or Blunder in this review. A longer search can change these estimates.`, { coach });
+    if (!worst.length) return response(`${side === 'both' ? 'Neither player has' : `${sideName(side)} has`} a move rated Inaccuracy, Mistake, or Blunder in this review. A longer search can change these estimates.`, { coach, kind: 'noErrors' });
     const top = worst[0];
     return response(`${moveLabel(context, top)} (${sideName(top.color)}) is rated ${top.label}, with about ${Math.round(top.probabilityLoss * 100)} percentage points of estimated expected-score loss.\n\n${evidenceFor(context, top)}\n\nThis is the largest recorded move loss${side === 'both' ? '' : ` for ${sideName(side)}`}, not proof that this move alone decided the game.`, { coach, kind: 'mistake', moves: worst.slice(0, 3).map(move => action(context, move)), subjectPly: top.ply, label: top.label, suggestions: [`What was better than ${moveLabel(context, top)}?`, `Why was ${moveLabel(context, top)} rated ${top.label}?`, 'What should I practice?'] });
   }
@@ -441,9 +451,9 @@ function answerCoachResponse({ question, result, game, ply = 0, perspective = 'b
   if (/\b(phase|phases|middlegame|middle game|midgame|mid game|endgame|end game|early game)\b/i.test(question) || /\bopening\b.*\b(performance|grade|rating)\b/i.test(question) || /\bhow\b.*\bopening\b/i.test(question)) return phaseAnswer(context, side, question, coach);
   if (/\b(opening|book|theory|eco)\b/i.test(question) && !found.explicit && !/\b(this move|that move)\b|\bwhy\b.*\bbook\b/i.test(question)) {
     const opening = context.result.opening || recognizeOpening(context.result.game);
-    if (!opening?.name) return response('The local opening reference does not identify a named opening for this game. Custom starting positions are not matched, and an unrecognized line is not necessarily a mistake.', { coach });
+    if (!opening?.name) return response('The local opening reference does not identify a named opening for this game. Custom starting positions are not matched, and an unrecognized line is not necessarily a mistake.', { coach, topic: 'opening' });
     const departure = context.result.moves[opening.departurePly - 1];
-    return response(`The local reference identifies ${opening.name}${opening.eco ? ` (${opening.eco})` : ''}.${departure ? ` The first move outside the matched line is ${moveLabel(context, departure)}.` : 'The supplied game stays within a matched line.'}\n\nLeaving the reference is not automatically an error.${context.brief ? '' : ` The engine’s move rating is a separate assessment.\n\n${coachTopicStep(coach, 'opening')}`}`, { coach, kind: 'facts', moves: departure ? [action(context, departure)] : [] });
+    return response(`The local reference identifies ${opening.name}${opening.eco ? ` (${opening.eco})` : ''}.${departure ? ` The first move outside the matched line is ${moveLabel(context, departure)}.` : 'The supplied game stays within a matched line.'}\n\nLeaving the reference is not automatically an error.${context.brief ? '' : ` The engine’s move rating is a separate assessment.\n\n${coachTopicStep(coach, 'opening')}`}`, { coach, kind: 'facts', topic: 'opening', moves: departure ? [action(context, departure)] : [] });
   }
   if (/\b(material|captured|pieces (?:up|down)|pawn equivalents?)\b/i.test(question)) return materialAnswer(context, found.explicit ? move.ply : ply, coach);
   if (/\b(advantage|winning|ahead|evaluation|eval|better position)\b/i.test(question) && !/\bwhy\b/i.test(question)) {
@@ -451,22 +461,22 @@ function answerCoachResponse({ question, result, game, ply = 0, perspective = 'b
     const prefix = index ? `After ${moveLabel(context, result.moves[index - 1])}` : 'At the starting position';
     const text = evaluation.mate != null ? evaluation.mate === 0 ? `${prefix}, the position is checkmate.` : `${prefix}, the engine reports mate for ${sideName(evaluation.cp > 0 ? 'w' : 'b')} in ${Math.abs(evaluation.mate)} moves at this search depth.`
       : `${prefix}, the saved evaluation is ${evaluation.cp >= 0 ? '+' : ''}${(evaluation.cp / 100).toFixed(2)} from White’s perspective. ${Math.abs(evaluation.cp) < 20 ? 'The engine evaluates the position as close to equal.' : `${sideName(evaluation.cp > 0 ? 'w' : 'b')} has the engine advantage.`} This is an estimate at the saved search depth, not the game result.`;
-    return response(text, { coach, kind: 'facts', ...(index ? { moves: [action(context, result.moves[index - 1])], subjectPly: index, label: result.moves[index - 1].label } : {}) });
+    return response(text, { coach, kind: 'facts', topic: 'evaluation', ...(index ? { moves: [action(context, result.moves[index - 1])], subjectPly: index, label: result.moves[index - 1].label } : {}) });
   }
   if (/\b(end|ending|ended|finish|finished|result|won|winner|checkmate|mate|stalemate|repetition|resign|timeout|time out|draw)\b/i.test(question)
     && !/\b(this move|that move|better)\b/i.test(question) && (!/\bwhy\b/i.test(question) || !found.explicit)) {
-    return response(`${endingText(context)}${context.brief ? '' : `\n\n${coachTopicStep(coach, 'ending')}`}`, { coach, kind: 'facts', moves: [action(context, result.moves.at(-1))], subjectPly: result.moves.length, label: result.moves.at(-1).label });
+    return response(`${endingText(context)}${context.brief ? '' : `\n\n${coachTopicStep(coach, 'ending')}`}`, { coach, kind: 'facts', topic: 'ending', moves: [action(context, result.moves.at(-1))], subjectPly: result.moves.length, label: result.moves.at(-1).label });
   }
   if (/\b(plan|next move|continue|continuation|what next)\b/i.test(question)) {
     const index = found.explicit ? move.ply : ply, suggestion = legalSuggestion(context, index);
-    return response(suggestion ? `From ${index ? `the position after ${moveLabel(context, result.moves[index - 1])}` : 'the starting position'}, the saved engine line ${context.brief ? 'starts with' : 'is'} ${suggestion.line}.\n\n${context.brief ? '' : 'This is a concrete continuation at the saved search time. '}I cannot verify a broader strategic plan from that line alone.` : 'There is no legal next-move suggestion in the saved analysis for this position. It may be terminal; otherwise, analyze it more deeply.', { coach, kind: 'facts', ...(index ? { moves: [action(context, result.moves[index - 1])], subjectPly: index, label: result.moves[index - 1].label } : {}) });
+    return response(suggestion ? `From ${index ? `the position after ${moveLabel(context, result.moves[index - 1])}` : 'the starting position'}, the saved engine line ${context.brief ? 'starts with' : 'is'} ${suggestion.line}.\n\n${context.brief ? '' : 'This is a concrete continuation at the saved search time. '}I cannot verify a broader strategic plan from that line alone.` : 'There is no legal next-move suggestion in the saved analysis for this position. It may be terminal; otherwise, analyze it more deeply.', { coach, kind: 'facts', topic: 'continuation', ...(index ? { moves: [action(context, result.moves[index - 1])], subjectPly: index, label: result.moves[index - 1].label } : {}) });
   }
   if (found.explicit || /\b(move|moves|grade|rated|rating|label|brilliant|great|tricky|best|excellent|good|mistake|blunder|inaccuracy|better|instead)\b/i.test(question)
     || /^(?:why|explain (?:this|that|it))[?!.]*$/i.test(question)) {
     if (!move) return response('Select a move in the game, or include its number and side in your question, such as “Why was 2...Nc6 good?”', { coach, moves: result.moves.slice(0, 2).map(move => action(context, move)) });
     return moveAnswer(context, move, coach, /\b(better|instead|best)\b/i.test(question));
   }
-  return response('I’m a local game coach, not an open-ended AI chat. I can answer common questions about this review’s moves, engine suggestions, mistakes, opening, phases, material, and practice. Try one of the questions below.', { coach });
+  return response('I’m a local game coach, not an open-ended AI chat. I can answer common questions about this review’s moves, engine suggestions, mistakes, opening, phases, material, and practice. Try one of the questions below.', { coach, kind: 'help' });
 }
 
 /** A short, evidence-based comment for the exact selected move of a completed review. */
@@ -484,6 +494,8 @@ function describeMoveInContext(context, { ply, perspective = 'both', playerSide,
   context.brief = explanationLength === 'brief';
   coach = COACHES.some(item => item.id === coach) ? coach : 'meowl';
   const parts = [coachMoveLead(coach, move.label, ply)];
+  const observation = moveObservation(context, move, coach);
+  if (observation) parts.push(observation);
   const suggestion = legalSuggestion(context, ply - 1);
   const played = `${move.from}${move.to}${move.promotion || ''}`;
   if (suggestion && suggestion.uci !== played && move.label !== 'Book') {

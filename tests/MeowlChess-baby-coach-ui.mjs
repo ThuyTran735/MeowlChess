@@ -31,7 +31,7 @@ window.fixtureReady = true;
 `;
 let context, page, stage = 'launch';
 const errors = [], external = [];
-const roster = ['meowl', 'baby', 'owl', 'paws', 'mellow', 'scout', 'evil'];
+const roster = ['meowl', 'baby', 'owl', 'paws', 'mellow', 'scout', 'meimei', 'ayebruh', 'evil'];
 try {
   await cp(join(root, 'extension'), extension, { recursive: true });
   await writeFile(join(extension, 'MeowlChess-baby-fixture.html'), html);
@@ -70,6 +70,7 @@ try {
   stage = 'unlocked selection and persistence';
   assert.deepEqual(await page.locator('.coach-select option').evaluateAll(options => options.map(option => option.value)), roster);
   assert.equal(await page.locator('.coach-select option[value="baby"]').isDisabled(), false);
+  for (const id of ['meimei','ayebruh']) assert.equal(await page.locator(`.coach-select option[value="${id}"]`).isDisabled(), false);
   assert.equal(await page.locator('.coach-select option[value="evil"]').isDisabled(), true);
   await choose('baby'); await portrait('baby');
   assert.equal(await page.locator('.coach-selected-name').innerText(), 'Baby Meowl');
@@ -118,7 +119,7 @@ try {
   await page.locator('.coach-animation-preview').click();
   await page.waitForFunction(() => document.querySelector('.coach-actor[data-coach="baby"] canvas')?.width > 0);
   const activePixels = await page.locator('.coach-actor[data-coach="baby"] canvas').first().evaluate(canvas => {
-    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const pixels = canvas.getContext('2d',{willReadFrequently:true}).getImageData(0, 0, canvas.width, canvas.height).data;
     let opaque = 0; for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 200) opaque++; return opaque;
   });
   assert(activePixels > 100, 'The live Baby animation is painted, not a blank sprite.');
@@ -135,7 +136,7 @@ try {
     const { coachGarmentSvg, drawCoachGarment } = await import('./lib/coach-garment-art.js');
     const puppets = {}, sources = {};
     for (const id of roster) { const image = new Image(); image.src = coachPuppetUrl(id); await image.decode(); sources[id] = image; puppets[id] = createCoachPuppet(image, document, id); }
-    const paint = (id, pose = {}) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1254; drawCoachPuppet(canvas.getContext('2d'), puppets[id], pose); return canvas; };
+    const paint = (id, pose = {}) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1254; drawCoachPuppet(canvas.getContext('2d',{willReadFrequently:true}), puppets[id], pose); return canvas; };
     const metrics = canvas => {
       const pixels = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 1254, 1254).data;
       let left = 1254, right = 0, top = 1254, bottom = 0, opaque = 0;
@@ -145,14 +146,14 @@ try {
       return { left, right, top, bottom, height: bottom - top, width: right - left, opaque };
     };
     const diff = (a, b) => {
-      const x = a.getContext('2d').getImageData(0, 0, 1254, 1254).data, y = b.getContext('2d').getImageData(0, 0, 1254, 1254).data;
+      const x = a.getContext('2d',{willReadFrequently:true}).getImageData(0, 0, 1254, 1254).data, y = b.getContext('2d',{willReadFrequently:true}).getImageData(0, 0, 1254, 1254).data;
       let changed = 0; for (let i = 0; i < x.length; i += 4) if (Math.max(...[0, 1, 2, 3].map(c => Math.abs(x[i + c] - y[i + c]))) > 12) changed++; return changed;
     };
-    const transformProbe = document.createElement('canvas').getContext('2d');
+    const transformProbe = document.createElement('canvas').getContext('2d',{willReadFrequently:true});
     babyBodyFrame(transformProbe);
     const bodyTransform = transformProbe.getTransform();
     const interior = (canvas, pose) => {
-      const pixels = canvas.getContext('2d').getImageData(0, 0, 1254, 1254).data, holes = [];
+      const pixels = canvas.getContext('2d',{willReadFrequently:true}).getImageData(0, 0, 1254, 1254).data, holes = [];
       // Anatomical source coordinates, transformed by Baby's fixed body frame
       // and the whole-character step/tilt. Probe the neck overlap as well as
       // both exposed flanks; moving wings must not supply these pixels.
@@ -170,7 +171,7 @@ try {
       return holes;
     };
     const detachedParts = canvas => {
-      const pixels = canvas.getContext('2d').getImageData(0, 0, 1254, 1254).data;
+      const pixels = canvas.getContext('2d',{willReadFrequently:true}).getImageData(0, 0, 1254, 1254).data;
       const visited = new Uint8Array(1254 * 1254), queue = new Int32Array(visited.length), areas = [];
       for (let start = 0; start < visited.length; start++) {
         if (visited[start] || pixels[start * 4 + 3] < 32) continue;
@@ -189,19 +190,18 @@ try {
       return areas.sort((a, b) => b - a).slice(1);
     };
     const rest = paint('baby'), cases = [];
-    // Baby is bare-furred now. Its younger anatomy is assembled from the
-    // original painted source, with no bib in either portrait or moving body.
+    // The kitten has its own portrait, with a shorter bare-feathered body.
     const garment = document.createElement('canvas'); garment.width = garment.height = 1254;
-    drawCoachGarment(garment.getContext('2d'), 'baby');
+    drawCoachGarment(garment.getContext('2d',{willReadFrequently:true}), 'baby');
     const sourceDrawing = id => {
       const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1254;
-      canvas.getContext('2d').drawImage(sources[id], 0, 0); return canvas;
+      canvas.getContext('2d',{willReadFrequently:true}).drawImage(sources[id], 0, 0); return canvas;
     };
-    const originalSourceChanged = diff(sourceDrawing('baby'), sourceDrawing('meowl'));
+    const portraitDelta = diff(sourceDrawing('baby'), sourceDrawing('meowl'));
     const garmentPixels = metrics(garment).opaque, garmentSvg = coachGarmentSvg('baby');
     const portraitImage = new Image(); portraitImage.src = coachPortraitUrl('baby'); await portraitImage.decode();
     const staticCanvas = document.createElement('canvas'); staticCanvas.width = staticCanvas.height = 1254;
-    staticCanvas.getContext('2d').drawImage(portraitImage, 0, 0);
+    staticCanvas.getContext('2d',{willReadFrequently:true}).drawImage(portraitImage, 0, 0);
     const samples = Object.keys(durations).flatMap(kind => [.2, .45, .7].map(fraction => ({ kind, fraction, take: 0 })));
     for (const take of [1, 2]) for (const kind of ['signature', 'brilliant', 'greeting']) for (const fraction of [.3, .4, .6]) samples.push({ kind, fraction, take });
     for (let take = 0; take < labels.idle.baby.length; take++) samples.push({ kind: 'idle', fraction: .5, take });
@@ -218,7 +218,7 @@ try {
     const previewCenter = (previewBounds.left + previewBounds.right) / 2;
     window.babyArt = {
       frame(time) {
-        const ctx = gallery.getContext('2d'); ctx.fillStyle = '#202320'; ctx.fillRect(0, 0, gallery.width, gallery.height);
+        const ctx = gallery.getContext('2d',{willReadFrequently:true}); ctx.fillStyle = '#202320'; ctx.fillRect(0, 0, gallery.width, gallery.height);
         ctx.textAlign = 'center'; ctx.fillStyle = '#f3eee0'; ctx.font = 'bold 25px Segoe UI, sans-serif'; ctx.fillText('Baby Meowl', 360, 38);
         for (let index = 0; index < kinds.length; index++) {
           const [kind, title] = kinds[index], x = (index % 2) * 360, y = Math.floor(index / 2) * 365 + 55;
@@ -231,12 +231,12 @@ try {
         return gallery.toDataURL('image/png').split(',')[1];
       },
     };
-    return { baby: metrics(rest), adult: metrics(paint('meowl')), originalSourceChanged, garmentPixels, garmentSvg, staticChanged: diff(rest, staticCanvas), blinkChanged: diff(rest, paint('baby', { blink: 1 })), mouthChanged: diff(rest, paint('baby', { mouth: 1 })), cases, idleCount: labels.idle.baby.length, urls: roster.map(coachPortraitUrl) };
+    return { baby: metrics(rest), adult: metrics(paint('meowl')), portraitDelta, garmentPixels, garmentSvg, staticChanged: diff(rest, staticCanvas), blinkChanged: diff(rest, paint('baby', { blink: 1 })), mouthChanged: diff(rest, paint('baby', { mouth: 1 })), cases, idleCount: labels.idle.baby.length, urls: roster.map(coachPortraitUrl) };
   }, roster);
   await writeFile(join(output, 'MeowlChess-baby-art.json'), JSON.stringify(art, null, 2));
   assert(art.baby.height < art.adult.height * .92, 'Baby has distinct smaller body proportions.');
   assert(art.baby.opaque > 100000);
-  assert.equal(art.originalSourceChanged, 0, 'Baby keeps the original painted fur and feather source, without a bib.');
+  assert(art.portraitDelta > 100000, 'The Baby portrait must not reuse the adult silhouette.');
   assert.equal(art.garmentPixels, 0, 'Baby does not paint clothing over its torso during animations.');
   assert.equal(art.garmentSvg, '', 'Baby has no static clothing layer.');
   assert(Math.abs((art.baby.left + art.baby.right) / 2 - 626) < 36, 'Baby stays centered horizontally in its portrait.');
@@ -247,7 +247,7 @@ try {
   assert.deepEqual(art.cases.filter(item => item.holes.length), [], 'Baby keeps its neck and torso filled while acting.');
   assert.deepEqual(art.cases.filter(item => item.detached.length), [], 'Baby’s ears, wings, and paws remain attached.');
   assert(art.idleCount >= 30, 'Baby has a varied idle repertoire.');
-  assert.equal(new Set(art.urls).size, 7);
+  assert.equal(new Set(art.urls).size, roster.length);
   await writeFile(join(output, 'MeowlChess-baby-preview.png'), Buffer.from(await page.evaluate(() => window.babyArt.frame(.26)), 'base64'));
   if (frames) {
     const directory = join(output, 'frames'); await mkdir(directory, { recursive: true });

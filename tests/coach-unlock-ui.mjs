@@ -52,7 +52,8 @@ try {
   const evil = page.locator('.coach-choice[data-coach="evil"]');
   await count(7);
   stage = 'locked coach is visible and rejects saved, mouse and native-select requests';
-  assert.equal(await page.locator('.coach-choice').count(), 7); assert.equal(await current(), 'meowl');
+  await page.locator('.coach-picker-summary').click();
+  assert.equal(await page.locator('.coach-choice').count(), 9); assert.equal(await current(), 'meowl');
   assert.equal(await evil.getAttribute('aria-disabled'), 'true');
   assert(await page.locator('.coach-companion-choice option[value="evil"]').isDisabled());
   const lockedBounds = await evil.boundingBox();
@@ -67,9 +68,9 @@ try {
   await page.waitForTimeout(100); assert.equal(await current(), 'meowl');
   stage = 'keyboard keeps existing coaches usable and exposes lock information';
   await page.locator('.coach-choice[data-coach="meowl"]').focus(); await page.keyboard.press('End');
-  assert.equal(await current(), 'scout');
+  assert.equal(await current(), 'ayebruh');
   await page.keyboard.press('Tab'); assert(await evil.evaluate(button => button===document.activeElement));
-  await page.keyboard.press('Enter'); assert.equal(await current(), 'scout');
+  await page.keyboard.press('Enter'); assert.equal(await current(), 'ayebruh');
   assert(await page.locator('.coach-unlock-summary').evaluate(summary => summary===document.activeElement));
   stage = 'progress updates after local and cross-tab saves without counting a re-review twice';
   await page.evaluate(() => unlockFixture.save(7)); await count(7);
@@ -93,6 +94,7 @@ try {
   await other.evaluate(() => unlockFixture.deleteAll());
   assert.equal((await page.evaluate(() => unlockFixture.progress())).unlocked, true);
   await page.reload(); await page.waitForFunction(() => window.fixtureReady && document.querySelector('#coach').dataset.coach==='evil');
+  await page.locator('.coach-picker-summary').click();
   assert.equal(await page.locator('.coach-choice[data-coach="evil"]').getAttribute('aria-disabled'), 'false');
   assert(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:join(root,'test-results/MeowlChess-evil-unlocked-mobile.png'),fullPage:true});

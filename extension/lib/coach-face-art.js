@@ -6,55 +6,43 @@ const path=(d,fill='none',stroke=INK,width=5)=>({d,fill,stroke,width});
 const ellipse=(cx,cy,rx,ry,fill)=>({cx,cy,rx,ry,fill,stroke:'none',width:0});
 const IDS=['meowl','baby','owl','paws','mellow','scout','evil'];
 export const coachFaceId=id=>IDS.includes(id)?id:'meowl';
-function eyeShape(cx,cy,scale=1){
-  const ry=36*scale;
-  return `M${cx-36*scale} ${cy} C${cx-37*scale} ${cy-ry*1.25} ${cx+35*scale} ${cy-ry*1.25} ${cx+36*scale} ${cy} C${cx+38*scale} ${cy+ry*1.3} ${cx-36*scale} ${cy+ry*1.3} ${cx-36*scale} ${cy}Z`;
-}
 function markings(id){
   if(id==='evil')return [
-    path('M493 294 Q522 288 552 301','none','#514850',6),
-    path('M677 298 Q709 281 738 288','none','#514850',6)];
+    path('M485 279 Q528 282 560 299 Q544 280 485 279Z','#39314b','#39314b',6),
+    path('M673 299 Q699 285 746 276 Q709 273 673 299Z','#39314b','#39314b',6)];
   if(id==='owl')return [path('M488 291 Q523 276 559 289 M672 291 Q707 280 744 294','none','#715941',9),path('M494 279 Q522 267 545 274 M685 278 Q711 272 735 282','none','#a68a61',4)];
   if(id==='paws')return [path('M485 291 Q526 284 564 303 M672 305 Q711 286 750 293','none','#53402d',11),path('M458 389 L483 397 M754 402 L781 392','none','#856344',8)];
   if(id==='mellow')return [path('M494 294 Q524 286 553 295 M676 297 Q706 289 737 298','none','#997b59',6),path('M482 396 Q499 404 513 397 M723 402 Q741 408 754 400','none','#d1a38a',5)];
   if(id==='scout')return [path('M486 282 Q522 263 553 281 M675 296 Q710 285 746 300','none','#665037',7),...[[484,400],[494,408],[508,402],[735,405],[748,413],[756,402]].map(([x,y])=>ellipse(x,y,3,3,'#9c7650'))];
-  return [path('M491 292 Q516 283 541 290','none','#9b7a50',5)];
+  return [path('M486 292 Q509 282 531 291','none','#b59268',4)];
 }
-export function coachEyeArt(coachId,{blink=0,lookX=0,lookY=0}={}){
+// The inner corner sits against the pale bridge of the nose. All seven tabbies
+// share the gaze, with the kitten's eyes lower and a little larger.
+function pair({blink,lookX,lookY},kitten) {
+  const s=kitten?1.15:1, closed=clamp(blink,0,1), scene=[];
+  const x=clamp(lookX,-1,1)*10*s,y=clamp(lookY,-1,1)*7*s;
+  for(const [cx,cy] of (kitten?[[528,365],[706,368]]:[[528,345],[706,348]])){
+    const top=cy-44*s+closed*56*s, bottom=cy+40*s-closed*28*s;
+    const px=cx+x,py=cy+y+3*s;
+    const d=`M${cx-36*s} ${cy} C${cx-36*s} ${cy-48*s} ${cx+36*s} ${cy-48*s} ${cx+36*s} ${cy} C${cx+37*s} ${cy+47*s} ${cx-36*s} ${cy+47*s} ${cx-36*s} ${cy}Z`;
+    const lid=`M${cx-48*s} ${top} Q${cx} ${top+closed*10*s} ${cx+48*s} ${top}`;
+    if(closed>.97) {
+      scene.push(path(`M${cx-32*s} ${cy+10*s} Q${cx} ${cy+26*s} ${cx+32*s} ${cy+10*s}`,'none',INK,8));
+      continue;
+    }
+    const mask=lid+` L${cx+48*s} ${bottom} Q${cx} ${bottom+9*s} ${cx-48*s} ${bottom}Z`;
+    const inside=cx<600?s:-s;
+    const corner=`M${cx+26*inside} ${cy-24*s} Q${cx+39*inside} ${cy-9*s} ${cx+40*inside} ${cy+19*s} Q${cx+39*inside} ${cy+24*s} ${cx+35*inside} ${cy+20*s} L${cx+29*inside} ${cy+13*s}Z`;
+    const iris=[path(d,'#43372c','none',0),ellipse(px,py-3*s,34*s,36*s,'#332d27'),
+      ellipse(px-2*s,py-6*s,29*s,31*s,'#211e23'),ellipse(px+10*s,py-16*s,5.6*s,5.6*s,'#fff2d8')];
+    scene.push({clip:mask,children:[path(corner,'#33271f','none',0),{clip:d,children:iris},path(d,'none','#30261e',3.5)]});
+    if(closed>.015)scene.push({clip:d,children:[path(lid,'none',INK,7)]});
+  }
+  return scene;
+}
+export function coachEyeArt(coachId,pose={}) {
   const id=coachFaceId(coachId);
-  return [...markings(id),...(id==='baby'?babyEyeArt({blink,lookX,lookY}):coachCommonEyeArt({blink,lookX,lookY}))];
-}
-
-// The same painted-eye design, a little larger and lower on the infant face.
-// The original brow and palette remain; no new blush or decorative eye effects.
-function babyEyeArt({blink,lookX,lookY}){
-  const scale=1.15,closed=clamp(blink,0,1),x=clamp(lookX,-1,1)*8*scale,y=clamp(lookY,-1,1)*6*scale,scene=[];
-  [[528,365],[706,368]].forEach(([cx,cy])=>{
-    const d=eyeShape(cx,cy,scale);
-    if(closed>.97){scene.push(path(`M${cx-29*scale} ${cy+13*scale} Q${cx} ${cy+24*scale} ${cx+29*scale} ${cy+13*scale}`,'none',INK,5));return;}
-    const top=cy-44*scale+closed*63*scale,bottom=cy+51*scale-closed*28*scale;
-    const shutter=`M${cx-53*scale} ${top} Q${cx} ${top-closed*9*scale} ${cx+53*scale} ${top} L${cx+53*scale} ${bottom} Q${cx} ${bottom+closed*9*scale} ${cx-53*scale} ${bottom}Z`;
-    const px=cx+x,py=cy+y+3*scale;
-    const inside=[path(d,'#332f26',INK,4),ellipse(px,py,22*scale,26*scale,'#2e2923'),ellipse(px+9*scale,py-13*scale,5*scale,5*scale,'#fff2d8')];
-    scene.push({clip:shutter,children:[{clip:d,children:inside},path(d,'none',INK,4)]});
-    if(closed>.02)scene.push({clip:d,children:[path(`M${cx-53*scale} ${top} Q${cx} ${top-closed*9*scale} ${cx+53*scale} ${top}`,'none',INK,4)]});
-  });return scene;
-}
-
-/** The original six coaches retain the normal Meowl's exact eyes and gaze. */
-export function coachCommonEyeArt({blink=0,lookX=0,lookY=0}={}){
-  const closed=clamp(blink,0,1),x=clamp(lookX,-1,1)*8,y=clamp(lookY,-1,1)*6,scene=[];
-  [[528,345],[706,348]].forEach(([cx,cy])=>{
-    const d=eyeShape(cx,cy);
-    if(closed>.97){scene.push(path(`M${cx-29} ${cy+13} Q${cx} ${cy+24} ${cx+29} ${cy+13}`,'none',INK,5));return;}
-    const top=cy-44+closed*63,bottom=cy+51-closed*28;
-    const shutter=`M${cx-53} ${top} Q${cx} ${top-closed*9} ${cx+53} ${top} L${cx+53} ${bottom} Q${cx} ${bottom+closed*9} ${cx-53} ${bottom}Z`;
-    const inside=[path(d,'#332f26',INK,4)],px=cx+x,py=cy+y+3;
-    inside.push(ellipse(px,py,22,26,'#2e2923'));
-    inside.push(ellipse(px+9,py-13,5,5,'#fff2d8'));
-    scene.push({clip:shutter,children:[{clip:d,children:inside},path(d,'none',INK,4)]});
-    if(closed>.02)scene.push({clip:d,children:[path(`M${cx-53} ${top} Q${cx} ${top-closed*9} ${cx+53} ${top}`,'none',INK,4)]});
-  });return scene;
+  return [...markings(id),...pair(pose,id==='baby')];
 }
 export function coachMouthArt(coachId,amount=0){
   const id=coachFaceId(coachId),open=clamp(amount,0,1),line=id==='evil'?'#59474b':'#76563b',stem=path('M605 431 L605 445','none',line,5);
@@ -71,12 +59,12 @@ export function coachMouthArt(coachId,amount=0){
     const depth=2+open*21;
     return [stem,
       path(`M588 450 Q607 457 633 446 Q623 ${455+depth} 609 ${455+depth} Q596 ${455+depth} 588 450Z`,'#694331',line,3.5),
-      path(`M624 451 L630 448 L626 ${456+open*6}Z`,'#f7e7c9',line,1.5),
+      path(`M617 452 L630 448 L626 ${466+open*6}Z`,'#f7e7c9',line,1.5),
     ];
   }
   if(open>.04){const width=id==='mellow'?12:id==='owl'?13:17,depth=7+open*(id==='mellow'?18:23);return [stem,path(`M${605-width} 447 Q605 452 ${605+width} 447 Q${609+width} ${447+depth} 605 ${450+depth} Q${601-width} ${447+depth} ${605-width} 447Z`,'#694331',line,4),...(open>.55?[path(`M596 ${445+depth} Q605 ${440+depth} 614 ${445+depth}`,'none','#bc8374',4)]:[])];}
-  const mouths={owl:'M586 453 Q597 456 605 445 Q615 456 626 452',paws:'M582 451 Q597 461 605 445 Q619 464 637 448',mellow:'M590 450 Q599 456 605 445 Q611 456 620 450',scout:'M587 454 Q597 458 605 445 Q618 456 630 447',meowl:'M586 457 Q599 452 605 445 Q611 454 625 457'};
-  return [stem,path(mouths[id],'none',id==='mellow'?'#8b6c50':line,id==='paws'||id==='meowl'?5:4)];
+  const mouths={owl:'M586 453 Q597 456 605 445 Q615 456 626 452',paws:'M582 451 Q597 461 605 445 Q619 464 637 448',mellow:'M590 450 Q599 456 605 445 Q611 456 620 450',scout:'M587 454 Q597 458 605 445 Q618 456 630 447',meowl:'M583 460 Q596 454 605 445 Q614 454 626 460'};
+  return [stem,path(mouths[id],'none',id==='mellow'?'#8b6c50':line,id==='meowl'?5.6:id==='paws'?5:4)];
 }
 function svgScene(shapes,prefix,serial={value:0}){return shapes.map(s=>{
   if(s.children){const id=`${prefix}-${serial.value++}`;return `<defs><clipPath id="${id}"><path d="${s.clip}"/></clipPath></defs><g clip-path="url(#${id})">${svgScene(s.children,prefix,serial)}</g>`;}

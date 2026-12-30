@@ -13,9 +13,9 @@
   </p>
 </div>
 
-**Version 1.18.0** · [Release notes](https://github.com/ThuyTran735/MeowlChess/releases/tag/v1.18.0) · [Release history](https://github.com/ThuyTran735/MeowlChess/releases)
+**Version 1.19.0** · [Release notes](https://github.com/ThuyTran735/MeowlChess/releases/tag/v1.19.0) · [Release history](https://github.com/ThuyTran735/MeowlChess/releases)
 
-> Your game, explained. Follow the turning points, explore engine suggestions, and study with an animated Meowl coach—all on your own device.
+> Your game, explained. Follow the turning points, explore engine suggestions, and study with an animated coach on your own device.
 
 MeowlChess runs Stockfish or Lozza on your device. No subscription, analysis-service account, or chess-site login is required. Once a game is loaded, its analysis works offline.
 
@@ -34,70 +34,64 @@ MeowlChess is independent of Chess.com and Lichess. Use it **only after a game i
 
 ## Install
 
-**Works with desktop Brave, Chrome, and Edge.** You do not need Node.js, a terminal, or a build step to install the release.
+You need **Brave, Chrome, or Edge on a computer**. Download the ZIP, extract it, then load the `extension` folder. The screenshots below show Windows and Brave.
 
-### 1. Download the ready-to-use ZIP
+Already installed? [Update your existing copy](#updating-without-starting-over) to keep your saved reviews.
 
-[**Download MeowlChess.zip →**](https://github.com/ThuyTran735/MeowlChess/releases/latest/download/MeowlChess.zip)
+### 1. Download MeowlChess.zip
 
-Or open the [latest release](https://github.com/ThuyTran735/MeowlChess/releases/latest), expand **Assets**, and select **MeowlChess.zip**. Choose that file rather than GitHub's **Source code** downloads.
+[**Download MeowlChess.zip**](https://github.com/ThuyTran735/MeowlChess/releases/latest/download/MeowlChess.zip)
 
-### 2. Extract it to a permanent folder
+If you're on the [releases page](https://github.com/ThuyTran735/MeowlChess/releases/latest), expand **Assets**. Choose **MeowlChess.zip**, the first file in the screenshot. Skip both **Source code** links.
 
-On Windows, right-click the ZIP → **Extract All…**. Choose a folder you will keep, such as `Documents\MeowlChess`, and finish extracting. On macOS, double-click the ZIP and move the extracted folder somewhere permanent.
+<img src="docs/MeowlChess-download.png" width="780" alt="GitHub release assets with MeowlChess.zip above the two source code links">
 
-Open the extracted folder. You should find this structure:
+### 2. Extract the ZIP
 
-```text
-MeowlChess/
-├── extension/          ← select THIS folder in the next step
-│   ├── manifest.json
-│   ├── review.html
-│   └── ...
-├── README.md
-└── ...
-```
+In Windows File Explorer, open **Downloads** and click the ZIP once. Select **Extract all** in the toolbar or right-click the ZIP and choose **Extract All…**. Pick a folder you'll keep, such as `Documents\MeowlChess`, and click **Extract**.
 
-The folder to load is **`extension`**, directly containing **`manifest.json`**. If extraction creates an extra outer folder, open it until you see `extension`. Keep these files in place; the browser loads MeowlChess from this location.
+<img src="extension/guide/MeowlChess-extract.png" width="618" alt="Windows File Explorer with MeowlChess.zip selected and Extract all on the toolbar">
 
-### 3. Load it in your browser
+On macOS, double-click the ZIP and move the extracted folder somewhere permanent. Leave the extracted files in place while you use the extension.
 
-Copy the address for your browser into its address bar and press Enter:
+### 3. Turn on Developer mode
 
-| Browser | Extensions page |
-| --- | --- |
-| Brave | `brave://extensions` |
-| Chrome | `chrome://extensions` |
-| Edge | `edge://extensions` |
+Copy the address for your browser into its address bar and press **Enter**.
 
-**A. Turn on Developer mode.** On the extensions page, look for the switch labeled **Developer mode** and turn it on. In Brave and Chrome, look at the top right; in Edge, look in the left sidebar. This makes **Load unpacked** available.
+| Browser | Address | Where to look for Developer mode |
+| --- | --- | --- |
+| Brave | `brave://extensions` | Top right |
+| Chrome | `chrome://extensions` | Top right |
+| Edge | `edge://extensions` | Left sidebar |
 
-**B. Click Load unpacked.** A folder-selection window opens. You are choosing a **folder**, not opening a ZIP or selecting a file.
+Turn on **Developer mode**, then click **Load unpacked**. In Brave, the switch is on the right and the button appears on the left.
 
-**C. Open the folder you extracted in step 2.** For the Windows example above:
+<img src="docs/MeowlChess-extensions.png" width="850" alt="Brave Extensions with Developer mode on at the top right and Load unpacked at the left">
 
-1. Open **Documents**.
-2. Double-click **MeowlChess**.
-3. Double-click the **extension** folder inside it.
-4. Click **Select Folder** at the bottom of the window. On macOS, the button may say **Open** or **Select**.
+### 4. Select the extension folder
 
-If you extracted somewhere else, use that location instead. The selected path should end in **`MeowlChess\extension`**. If you see another outer `MeowlChess` folder, open it first until you reach `extension`.
+1. In the window that opens, go to the folder you **extracted** in step 2. For the example above, open **Documents**, then **MeowlChess**.
+2. Look for **extension** alongside **docs**, **scripts**, and **tests**, as shown below. If you see only another MeowlChess folder, open it first.
+3. **Click `extension` once**, then click **Select Folder**. On macOS, choose **Open** or **Select**.
 
-![Folder guide: open MeowlChess, open extension, then choose Select Folder](docs/MeowlChess-install-folder.svg)
+<img src="extension/guide/MeowlChess-folder.png" width="618" alt="Inside the extracted folder in File Explorer, extension is highlighted between docs and scripts">
 
-**You might not see `manifest.json` in this window. That's normal.** A folder picker can hide files. You only need to select the `extension` folder. To check its contents beforehand, open it in File Explorer or Finder, where `manifest.json` should be visible.
+The selected path should end in **`\extension`**. If you already opened that folder, click **Select Folder** there. It's normal for the picker to hide files like `manifest.json`.
 
-**D. Check that it loaded.** Back on the extensions page, a **MeowlChess — Free Post-Game Analysis** card should appear. Leave its enabled switch on.
+### 5. Check that it worked
 
-**“Manifest file is missing or unreadable”?** You selected the wrong folder or the ZIP is still compressed. Extract the ZIP first, then select the folder containing `manifest.json`, not the ZIP or its parent folder.
+On the extensions page, look for the **MeowlChess** card with its switch on. Open the browser's **Extensions** menu (the puzzle piece), pin MeowlChess or choose **Show in toolbar**, then click the cat icon.
 
-**No Load unpacked button?** Make sure you are on the extensions page listed above and that **Developer mode** is on. Browser references: [Chrome's installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked), [Edge's installation guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading#locally-installing-and-running-an-extension).
+<img src="extension/guide/MeowlChess-installed.png" width="400" alt="MeowlChess installed in Brave, with the enabled switch on at the lower right">
 
-### 4. Pin it and open a game
+<details>
+<summary><strong>Can't find Load unpacked, or getting a manifest error?</strong></summary>
 
-Open your browser's **Extensions** menu (the puzzle-piece icon), find MeowlChess, and pin it or choose **Show in toolbar**. Click the MeowlChess icon to open the review page. The support prompt and tutorial can both be skipped, with separate **Never show again** checkboxes.
+- **Load unpacked is missing.** Reopen the address from step 3 and check that **Developer mode** is on. See the [Chrome guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) or [Edge guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading#locally-installing-and-running-an-extension).
+- **Manifest file is missing or unreadable.** Open the extracted folder in File Explorer or Finder. Look inside `extension` for `manifest.json` and `review.html`. Click **Load unpacked** again and pick that exact folder. Selecting the ZIP, its outer folder, or a folder like `icons` will fail.
+- **The extension disappeared after moving files.** Put the extracted folder back in its original location, then click **Reload** on the existing card. Keep the existing installation to preserve local data.
 
-MeowlChess is currently installed as an unpacked extension; it is not in the Chrome Web Store or Edge Add-ons store. These installation steps are for desktop browsers. The review page adapts to narrow screens, but that does not make the extension installable in a mobile browser that lacks extension support.
+</details>
 
 ### Updating without starting over
 
@@ -127,9 +121,30 @@ If a future store version uses a different extension identity, export from the o
 
 ## Your first review
 
-1. Click **Games** in the top bar. Enter a Chess.com or Lichess username and select **Find games**, choose **Import PGN**, or use **Try a sample game**.
-2. Choose a completed game. Open **Settings** in the top bar to choose your engine and review speed, then select **Review game** beside the board.
-3. When analysis finishes, the game opens at **move 0** on **Summary** and is saved on this device.
+**Try the sample first.** You can skip the GitHub prompt and tutorial. Each has its own **Never show again** checkbox.
+
+1. Open **Games** at the top right. Select **Try a sample game** near the bottom of the window.
+
+   <img src="docs/MeowlChess-games.png" width="680" alt="Games window with online search on the left and Try a sample game below the practice notebook on the right">
+
+2. Click **Review game** beside the board, or below it in a narrow window. Leave the defaults on for your first run. For faster reviews, turn off **Check standout moves** to skip the extra checks for Brilliant and Great moves.
+
+   <img src="docs/MeowlChess-review-button.png" width="365" alt="Review game button and the Check standout moves switch before analysis starts">
+
+3. When the review finishes, **Summary** opens at the starting position. Select **Moves** to step through the game or **Coach** to ask about a move. A dash in the sample's game rating is expected because it ends after just four half-moves.
+
+   <img src="docs/MeowlChess-summary.png" width="840" alt="The finished sample review with Meowl beside the board, a best-move arrow, and both players' estimated accuracy in Summary">
+
+**Ready for your own game?** In **Games**, select Chess.com or Lichess, enter a username, and click **Find games**. Pick a finished game. You can also use **Import PGN** to paste moves or open a file. Completed reviews save on this device.
+
+<details>
+<summary><strong>Follow a move with your coach</strong></summary>
+
+Open **Moves** and press the right arrow key twice in the sample game. Meowl explains Black's reply, **e5**, and the green arrow shows an engine suggestion for White. Click **Ask about this move** for a follow-up, or choose **Coach** and change **Focus on** to study one player. Click a nonzero count in **Summary** to jump to moves with that rating.
+
+<img src="docs/MeowlChess-walkthrough.png" width="840" alt="Meowl explains Black's e5 while the board shows a knight arrow and the move list highlights e5">
+
+</details>
 
 | Where to go | What you will find |
 | --- | --- |
@@ -295,7 +310,13 @@ In **Moves**, click the selected move's rating heading or an icon in the move li
 
 **Explain moves automatically** is on by default. As you step through a completed review in Moves or Coach, one short comment follows the selected move without filling your chat. It follows **Focus on**, pauses during practice or variations, and skips past positions when you scrub quickly. Turn it off under **Coach settings**; animation and sound preferences remain separate.
 
-After reviewing a game, open **Coach** beside Summary and Moves. Start with curious **Meowl**, bouncy **Baby Meowl**, precise **Professor Meowl**, spirited **Captain Paws**, patient **Mellow Meowl**, or tactics-focused **Scout Meowl**. Every coach has the same round, dark Meowl eyes. Regular Meowl is crown-free; Professor wears glasses; Captain has bold brows; Mellow wears a soft cardigan; Scout has cheek freckles and field gear. Their outfits, expressions, and gestures give each character a distinct personality. The same facial features appear in the portraits and stay with the head during talking, blinking, and glances. Your selected coach appears beside the board on larger screens and below it on smaller screens, with small portraits in chat replies. Choose a portrait in the coach picker. Every coach uses the same saved analysis, with their own approach to explaining it: Meowl explores ideas with playful curiosity; Baby breaks study into small discoveries and simple next steps; Professor asks for evidence; Captain sets small challenges; Mellow offers one reassuring next step; Scout investigates tactical clues. Their tips respond to checks, captures, castling, promotions, and the available engine line. Chat discussions about openings, material, and game phases also follow the selected personality. Move ratings, scores, and legal continuations remain the same across coaches.
+Open **Coach** after reviewing a game. Choose **Change coach** to see the portraits, or use the selector beside the board. On narrow screens, the coach sits below the board. Every coach draws on the same saved analysis, so changing coaches leaves your scores and move ratings alone.
+
+**Chíp** gives every “free” piece a second look. Inspired by [Chíp tồ (@chiptodayhihi)](https://www.tiktok.com/@chiptodayhihi), this tabby checks for pinned defenders, guarded squares and en passant. Pick **Chíp** under **Change coach** and select a capture to see who can take back. Tap the idle portrait for a double take, chin scratches, a chase or a boop.
+
+**Mei Mei** is available from the start. Inspired by [@toletole_meimei](https://meimeicat.com/), this short-tailed tabby watches both ends of a move. She points out new attacks, new defenders and pieces left unguarded. Try **“Why this move?”** after selecting a knight move, or tap her portrait while she’s idle for a cheek rub, kneading, a chase, or a tap back.
+
+**Meowl** explores ideas with playful curiosity. **Professor Meowl** asks for evidence, **Captain Paws** sets small challenges, **Mellow Meowl** offers one reassuring next step, and **Scout Meowl** investigates tactical clues.
 
 **Baby Meowl** has a rounder face, smaller ears, and a short, fluffy body in the original Meowl style. It is available immediately, with no unlock requirement. Its curious tips and encouraging replies work in both **Brief** and **Detailed** modes. Your choice is remembered and included in backups, just like the other coaches.
 
@@ -311,19 +332,27 @@ Under **Focus on**, choose **Me**, **Opponent**, **Both players**, **White**, or
 
 Ask **“Show Tricky moves”**, **“How many brilliants did White play?”**, or **“Show Black's mistakes”** to search the whole reviewed game. The coach shows the matching labels and counts and links to those moves. Ask why a move was Tricky to see the threat and how the opponent could respond.
 
-The coach follows the position displayed on the board. **Ask about this move** beside the Meowl opens the conversation for that position. **Explain this position** gives a brief account of the side to move, the saved evaluation, and a legal continuation. **Next key moment** finds the next saved highlight or mistake for your selected side. Move links in its answers take you to that moment while keeping the conversation open. On a game website, **Ask coach** opens that saved game's Coach tab in the full review.
+The coach follows the position displayed on the board. **Ask about this move** beside the coach opens the conversation for that position. **Explain this position** gives a brief account of the side to move, the saved evaluation, and a legal continuation. **Next key moment** finds the next saved highlight or mistake for your selected side. Move links in its answers take you to that moment while keeping the conversation open. On a game website, **Ask coach** opens that saved game's Coach tab in the full review.
 
 Coaching is free and entirely local. It uses built-in question matching, legal engine continuations, and the completed review; it is not an open-ended AI model. Unrecognized questions get suggested alternatives, and explanations stay within the available evidence. Re-reviewing more deeply can change its assessment. Coach answers are unavailable during retry practice and while exploring an unsaved variation.
 
-Each coach has a repertoire of greetings, thinking gestures, celebrations, encouragement, and quiet talking motions, with three takes for each reaction. Meowl follows feathers and takes little playful steps; Professor checks his book and glasses; Captain salutes and waves a pennant; Mellow cradles a warm cup and tidies his scarf; Scout follows clues with a magnifying glass; Evil Meowl plots with conspiratorial glances and small villainous flourishes. Wings, feet, ears, and heads move separately while the characters keep their proportions. Their eyes and heads follow the action, including reading a page, lifting a cup, or watching a feather. Wings grip the book and cup, and Professor's open pages face toward him. **Brilliant**, **Great**, and **Best** moves have distinct reactions, good moves get approval, and mistakes get encouragement. Reactions show the move's saved rating icon. **Focus on** controls whose moves get these reactions. Click or tap the coach portrait while he is idle to play together. Each Meowl has four different playful responses, with a short caption below the portrait. You can also focus the portrait and press Enter or Space. Play leaves the review and chat in place; new game tips take priority. Meows follow your existing sound and volume settings, and captions still work with animations off or reduced motion enabled.
+**Brilliant, Great, Tricky, and Best** each have their own reactions. Each coach has three ways to react to a Tricky move. Professor checks his book, Captain changes course, and Baby Meowl takes a wobbly guess. Look for the move's rating icon beside the portrait. **Focus on** controls whose moves get these reactions.
 
-Between comments, each Meowl has **40 quiet idle routines**: listening, investigating a feather, adjusting glasses, checking a book, standing at ease, warming a cup, tidying an outfit, or scanning for clues. The newer scenes add toe inspections, careful shuffles, quiet marches, cup balancing, and pitchfork antics. Each coach uses a shuffled rotation that visits every routine before repeating, with varied pauses between actions. Idles continue while you read Summary and remain silent. Talking uses quieter gestures, moving eyes, and mouth movements; longer replies keep the coach talking for a short, complete phrase. New comments briefly settle an unfinished gesture before the next reaction begins. **Coach animations** can be turned off, and reduced-motion settings keep reactions still. Move commentary stops on Summary; animations pause during practice attempts, variations, loading, and hidden tabs.
+**Try a reaction.** Under **Coach settings → Animation preview**, choose **Tricky** and press **Play**. Press it again to cycle through the other two reactions.
+
+**Play with a coach.** Click an idle portrait, tap it, or focus it and press Enter or Space. Each coach has four playful responses with captions. A new move tip takes priority, and your game and chat stay in place. Captions also work with reduced motion or animations turned off.
+
+Between comments, each coach has **40 quiet idle routines** including listening, investigating a feather, adjusting glasses, checking a book, standing at ease, warming a cup, tidying an outfit, or scanning for clues. The newer scenes add toe inspections, careful shuffles, quiet marches, cup balancing, and pitchfork antics. Each coach uses a shuffled rotation that visits every routine before repeating, with varied pauses between actions. Idles continue while you read Summary and remain silent. Talking uses quieter gestures, moving eyes, and mouth movements; longer replies keep the coach talking for a short, complete phrase. New comments briefly settle an unfinished gesture before the next reaction begins. **Coach animations** can be turned off, and reduced-motion settings keep reactions still. Move commentary stops on Summary; animations pause during practice attempts, variations, loading, and hidden tabs.
 
 The coach has a dedicated card to the left of the board on wide screens and below the review content on smaller screens, keeping the game results easy to reach. Change coaches from its selector, toggle move tips or sound, open coach settings, or ask about the current move without hunting through tabs. The chat button also stays available on Summary.
 
 In **Coach settings → Animation preview**, choose a signature routine, greeting, talking or thinking gesture, move reaction, or **While waiting** idle. Select **Play** to see it; replaying cycles through three takes for reactions or draws another action from the idle rotation. The menu shows action names and the idle count for your selected coach. Animation previews also play the selected coach's reaction sound when **Meow sounds** is enabled. **While waiting** remains silent. Previews do not change the game, its ratings, or the conversation.
 
-**Coach settings** keeps commentary, animation, sound, and **Meow volume** controls together. The volume remembers your chosen level. **Meow sounds** stays off by default; enable it to hear reactions or use **Preview**. Each coach has a different selection of real cat recordings: Meowl's friendly meows, Professor's thoughtful chirps, Captain's bold calls, Mellow's purrs, Scout's curious trills, Evil's dramatic meows, and Baby's little kitten calls. The voice description under the volume slider follows your selected coach. Recordings play at their original pitch and speed and rotate without immediate repeats, with separate choices for greetings, talking, good moves, standout moves, and encouragement. When animations are enabled, mouth movement follows the recording and closes during quiet gaps. Recordings are bundled for offline playback; idle gestures are silent. Each coach also blinks and makes small glances between idle gestures. See the [recording credits](THIRD_PARTY_NOTICES.md#recorded-coach-meows).
+In **Coach settings**, you can adjust commentary, animation, sound and **Meow volume**. Your volume setting is saved. **Meow sounds** is off by default. Turn it on to hear reactions or use **Preview**.
+
+Each coach has a different selection of real cat recordings. Meowl gives friendly meows, Professor thoughtful chirps, Captain bold calls, Mellow purrs and Scout curious trills. Evil has dramatic meows, Baby has little kitten calls, Mei Mei gives soft chirps and Chíp makes double chirps and drawn-out meows. The voice description under the volume slider follows your selected coach.
+
+Recordings play at their original pitch and speed and rotate without immediate repeats, with separate choices for greetings, talking, good moves, standout moves and encouragement. When animations are enabled, mouth movement follows the recording and stops during quiet gaps. Recordings are bundled for offline playback. Idle gestures are silent. Each coach also blinks and makes small glances between idle gestures. See the [recording credits](THIRD_PARTY_NOTICES.md#recorded-coach-meows).
 
 Coach, side, automatic-commentary, animation, sound, and volume preferences are remembered on this device. Chats keep the most recent 12 question-and-answer pairs in the open tab, and clear when you switch games, re-review, reload, or select **Clear chat**. Messages are not saved to your library or sent to a service.
 

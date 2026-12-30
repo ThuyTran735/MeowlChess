@@ -69,7 +69,11 @@ try {
   const waitIdle = async () => page.waitForFunction(() => !document.querySelector('#analyze-button').disabled && !document.querySelector('#analyze-button').hidden, null, { timeout: 30000 });
   const settings = async () => { await closeLibrary(page); if (!await page.locator('#review-settings').evaluate(item => item.open)) await page.locator('#review-settings > summary').click(); };
   const closeSettings = async () => { await closeLibrary(page); if (await page.locator('#review-settings').evaluate(item => item.open)) await page.locator('#review-settings > summary').click(); };
-  const importGame = async pgn => { await openImport(page); await page.locator('#pgn-text').fill(pgn); await page.locator('#import-button').click(); assert.equal(await page.locator('#error').isVisible(), false, await page.locator('#error').innerText()); };
+  const importGame = async pgn => {
+    await openImport(page); await page.locator('#pgn-text').fill(pgn); await page.locator('#import-button').click();
+    await page.locator('#library-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#error').isVisible(), false, await page.locator('#error').innerText());
+  };
   const review = async () => { await closeSettings(); await page.locator('#analyze-button').click(); await waitIdle(); assert.match(await page.locator('#review-status').innerText(), /Review complete/); assert.match(await page.locator('#save-status').innerText(), /Saved on this device/); };
   const choosePly = async ply => { await openMoves(page); await page.locator(`#move-list .move-button[data-ply="${ply}"]`).click(); };
   await page.goto(`chrome-extension://${id}/review.html`);
@@ -137,7 +141,8 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#saved-count').textContent === '1' && !document.querySelector('#load-button').disabled);
   await openLibrary(page);
-  await page.locator('#saved-panel > summary').click();
+  await page.locator('[data-library-jump="saved-panel"]').click();
+  assert(await page.locator('#saved-panel').evaluate(panel => panel.open));
   const beforeOpen = await page.evaluate(() => window.engineCommands.length);
   await page.locator('.saved-open').click(); await waitIdle();
   assert.equal(await page.evaluate(() => window.engineCommands.length), beforeOpen, 'Opening a saved review must not run the engine.');

@@ -1,5 +1,8 @@
 import { COACH_IDLE_LABELS, applyCoachIdleRepertoire } from './coach-idle-repertoire.js';
 import { BABY_ANIMATION_LABELS, babyReactionPose } from './coach-baby-motion.js';
+import { MEIMEI_LIMITS, MEIMEI_REACTION_LABELS, performMeiMeiReaction } from './coach-meimei-motion.js';
+import { AYE_BRUH_REACTION_LABELS, performAyeBruhReaction } from './coach-ayebruh-motion.js';
+import { TRICKY_LABELS, performTricky } from './coach-tricky-motion.js';
 
 const LIMITS = Object.freeze({
   mouth: [0,1], blink: [0,1], lookX: [-1,1], leftWing: [0,1.35], rightWing: [0,1.35],
@@ -11,7 +14,7 @@ const LIMITS = Object.freeze({
   steamPhase: [0,1], magnifier: [0,1], glassAngle: [-.4,.4], pennant: [0,1], flagFlutter: [-.4,.4],
 });
 const REMOVED = ['winkLeft','winkRight','blep','eyeSmile','squash','bodyBend','leftFlop','rightFlop','breathe','leftReach','rightReach','hug','wing'];
-const COACHES = ['meowl','owl','paws','mellow','scout','evil','baby'];
+const COACHES = ['meowl','owl','paws','mellow','scout','evil','baby','meimei','ayebruh'];
 const clamp = (value,low,high) => Math.max(low,Math.min(high,value));
 
 function track(time, points, initial = 0, final = 0) {
@@ -267,10 +270,20 @@ const TALK_LABELS = {
   evil:['Let you in on the plan','A calculated suggestion','The clever little detail'],
 };
 
+function reactionLabels(kind, programs) {
+  return Object.freeze({
+    ...Object.fromEntries(Object.entries(programs).map(([coach, ids]) =>
+      [coach, Object.freeze(kind === 'talk' ? ids : ids.map(id => LABELS[coach][id]))])),
+    baby: BABY_ANIMATION_LABELS[kind], meimei: MEIMEI_REACTION_LABELS[kind],
+    ayebruh: AYE_BRUH_REACTION_LABELS[kind],
+  });
+}
+
 export const COACH_ANIMATION_LABELS = Object.freeze(Object.fromEntries([
-  ...Object.entries(PLAN).map(([kind,coaches])=>[kind,Object.freeze(Object.fromEntries(COACHES.map(coach=>[coach,coach==='baby'?BABY_ANIMATION_LABELS[kind]:Object.freeze(coaches[coach].map(id=>LABELS[coach][id]))])))]),
+  ...Object.entries(PLAN).map(([kind,coaches])=>[kind,reactionLabels(kind,coaches)]),
+  ['tricky',TRICKY_LABELS],
   ['idle',COACH_IDLE_LABELS],
-  ['talk',Object.freeze(Object.fromEntries(COACHES.map(coach=>[coach,coach==='baby'?BABY_ANIMATION_LABELS.talk:Object.freeze(TALK_LABELS[coach])])))] ,
+  ['talk',reactionLabels('talk',TALK_LABELS)],
 ]));
 
 export const COACH_ANIMATION_TAKE_COUNTS = Object.freeze(Object.fromEntries(
@@ -315,6 +328,24 @@ function talking(c,coach,take,mouth,blink) {
 
 /** Forty quiet idles and three takes per reaction; signature take 0 is preserved. */
 export function applyCoachRepertoire(kind,basePose,progress,coachId='meowl',variation=0) {
+  if (coachId === 'meimei' || coachId === 'ayebruh') {
+    if (kind === 'idle') return applyCoachIdleRepertoire(progress, coachId, variation);
+    const pose = Object.fromEntries(Object.keys(MEIMEI_LIMITS).map(key => [key, 0]));
+    if (!Number.isFinite(progress) || progress <= 0 || progress >= 1 || !Object.hasOwn(COACH_ANIMATION_LABELS, kind)) return pose;
+    const take = Number.isFinite(variation) ? ((Math.trunc(variation) % 3) + 3) % 3 : 0;
+    const c = director(pose, progress);
+    if (kind === 'talk') {
+      pose.mouth = basePose?.mouth;
+      pose.blink = basePose?.blink;
+    }
+    if (kind === 'tricky') performTricky(c, coachId, take);
+    else if (coachId === 'ayebruh') performAyeBruhReaction(c, kind, take);
+    else performMeiMeiReaction(c, kind, take);
+    for (const [key, [low, high]] of Object.entries(MEIMEI_LIMITS)) {
+      pose[key] = clamp(Number.isFinite(pose[key]) ? pose[key] : 0, low, high);
+    }
+    return pose;
+  }
   const pose={};
   if (basePose && typeof basePose==='object') for (const [key,[low,high]] of Object.entries(LIMITS)) {
     if (Object.hasOwn(basePose,key)) pose[key]=key==='featherY'&&!basePose[key]?0:clamp(Number.isFinite(basePose[key])?basePose[key]:0,low,high);
@@ -331,6 +362,7 @@ export function applyCoachRepertoire(kind,basePose,progress,coachId='meowl',vari
   for (const key of Object.keys(LIMITS)) pose[key]=0;
   const c=director(pose,progress);
   if (kind==='idle') Object.assign(pose,applyCoachIdleRepertoire(progress,coachId,take));
+  else if (kind==='tricky') performTricky(c,coachId,take);
   else if (kind==='talk') talking(c,coachId,take,mouth,blink);
   else ROUTINES[coachId][PLAN[kind][coachId][take]](c);
   for (const [key,[low,high]] of Object.entries(LIMITS)) {

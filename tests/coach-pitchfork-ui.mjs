@@ -10,6 +10,7 @@ const prefix='MeowlChess-pitchfork-ui-',bundlePrefix='MeowlChess-pitchfork-bundl
 const profile=await mkdtemp(join(temporary,prefix)),bundle=await mkdtemp(join(temporary,bundlePrefix)),extension=join(bundle,'extension');
 const fixture=`
 import {createCoachPuppet,drawCoachPuppet,coachPoseAt,COACH_REACTION_DURATIONS as durations} from './lib/coach-puppet.js';
+import {drawMeowlLayer} from './lib/coach-action-renderer.js';
 import {coachPuppetUrl,coachPortraitUrl} from './lib/coach-portraits.js';
 import {resolveCoachWingPose} from './lib/coach-wing-kinematics.js';
 import {resolveEvilPitchforkPose,coachPitchforkTransform,drawCoachPitchfork,EVIL_PITCHFORK_GRIP} from './lib/coach-pitchfork.js';
@@ -20,7 +21,8 @@ const canvas=document.createElement('canvas');canvas.width=canvas.height=1254;
 const context=canvas.getContext('2d',{willReadFrequently:true});
 const prop=document.createElement('canvas');prop.width=prop.height=1254;
 const propContext=prop.getContext('2d',{willReadFrequently:true});
-const sourceGrip=puppet.left.grip.getContext('2d').getImageData(EVIL_PITCHFORK_GRIP[0]-puppet.left.x,EVIL_PITCHFORK_GRIP[1]-puppet.left.y,1,1).data[3];
+drawMeowlLayer(context,'evil','leftGrip');
+const sourceGrip=context.getImageData(...EVIL_PITCHFORK_GRIP,1,1).data[3];
 function world(x,y,hold,pose){
  const a=hold.angle,c=Math.cos(a),s=Math.sin(a),px=hold.x+x*c-y*s-626,py=hold.y+x*s+y*c-1150;
  const t=pose.tilt||0;return [px*Math.cos(t)-py*Math.sin(t)+626+(pose.bodyX||0),px*Math.sin(t)+py*Math.cos(t)+1150+(pose.lift||0)];

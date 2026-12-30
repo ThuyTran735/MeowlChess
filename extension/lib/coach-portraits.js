@@ -5,19 +5,23 @@ const PORTRAITS = Object.freeze({
   paws: new URL('../icons/coaches/MeowlChess-coach-paws.svg', import.meta.url).href,
   mellow: new URL('../icons/coaches/MeowlChess-coach-mellow.svg', import.meta.url).href,
   scout: new URL('../icons/coaches/MeowlChess-coach-scout.svg', import.meta.url).href,
+  meimei: new URL('../icons/coaches/MeowlChess-coach-meimei.svg', import.meta.url).href,
+  ayebruh: new URL('../icons/coaches/MeowlChess-coach-ayebruh.svg', import.meta.url).href,
   evil: new URL('../icons/coaches/MeowlChess-coach-evil.svg', import.meta.url).href,
 });
 
-// Keep stored IDs stable. Every coach now has a distinct, locally bundled outfit.
-const ARTWORK = Object.freeze({ meowl: 'meowl', baby: 'baby', owl: 'owl', paws: 'paws', mellow: 'mellow', scout: 'scout', evil: 'evil' });
+// Portraits and puppet bases use the same stable, locally bundled coach IDs.
 export function coachArtworkId(id) {
-  return typeof id === 'string' && Object.hasOwn(ARTWORK, id) ? ARTWORK[id] : 'meowl';
+  return typeof id === 'string' && Object.hasOwn(PORTRAITS, id) ? id : 'meowl';
 }
 
-export function coachPortraitUrl(id) {
+const callPortrait = new URL('../icons/coaches/MeowlChess-coach-ayebruh-call.svg', import.meta.url).href;
+
+export function coachPortraitUrl(id, picker = false) {
+  if (picker === true && id === 'ayebruh') return callPortrait;
   return PORTRAITS[coachArtworkId(id)];
 }
 
 export function coachPuppetUrl(id) {
-  return new URL(`../icons/coaches/MeowlChess-coach-${coachArtworkId(id)}-base.svg`, import.meta.url).href;
+  return coachPortraitUrl(id);
 }

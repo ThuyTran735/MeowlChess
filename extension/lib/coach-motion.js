@@ -4,9 +4,9 @@ import { COACH_ANIMATION_LABELS } from './coach-repertoire.js';
 import { createCoachIdleCycle } from './coach-idle-cycle.js';
 import { coachPlayAction, coachPlayPoseAt } from './coach-play.js';
 
-const COACH_IDS = new Set(['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby']);
+const COACH_IDS = new Set(['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby', 'meimei', 'ayebruh']);
 const MOVE_GRADES = new Set(['Brilliant', 'Great', 'Tricky', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder']);
-const IDLE_DELAYS = Object.freeze({ meowl: 9000, owl: 11000, paws: 8000, mellow: 13000, scout: 10000, evil: 11000, baby: 10000 });
+const IDLE_DELAYS = Object.freeze({ meowl: 9000, owl: 11000, paws: 8000, mellow: 13000, scout: 10000, evil: 11000, baby: 10000, meimei: 9500, ayebruh: 8700 });
 const FRAME_INTERVAL = 1000 / 60;
 const COMPACT_FRAME_INTERVAL = 1000 / 30;
 const START_WAIT_LIMIT = 2500;
@@ -23,7 +23,7 @@ function ambientPoseAt(elapsed, coachId, take) {
     const t = Math.max(0, Math.min(1, (elapsed - from) / (to - from)));
     return t * t * (3 - 2 * t);
   };
-  const pace = coachId === 'mellow' ? 1.15 : coachId === 'baby' ? 1.1 : 1;
+  const pace = coachId === 'meimei' ? 1.3 : coachId === 'mellow' ? 1.15 : coachId === 'baby' ? 1.1 : 1;
   // Both eyelids close together, pause briefly, then reopen more gently. The
   // small occasional glance happens while closed and returns to eye contact.
   pose.blink = smooth(100, 170 * pace) * (1 - smooth(240 * pace, 370 * pace));
@@ -142,7 +142,10 @@ export function createCoachMotion({ isEnabled = () => true, isVisible = () => tr
     if (reaction && reaction.coachId !== coachId) return false;
     try { if (!isPlaying()) return false; } catch { return false; }
     clearVoice(image);
-    const voice = { coachId, getMouth, isPlaying, expiresAt: now() + Math.min(VOICE_WAIT_LIMIT, durationMs + 250), timer: null };
+    // The audio clock can start late or stall while the renderer catches up.
+    // isPlaying() ends the overlay on the first silent frame. Wall time is
+    // only a safety limit for a broken playback callback.
+    const voice = { coachId, getMouth, isPlaying, expiresAt: now() + VOICE_WAIT_LIMIT, timer: null };
     voices.set(image, voice);
     voice.timer = setTimeout(() => {
       if (voices.get(image) !== voice) return;
@@ -356,6 +359,9 @@ export function createCoachMotion({ isEnabled = () => true, isVisible = () => tr
       : reaction.kind === 'voice' ? {}
         : reaction.kind === 'play' ? coachPlayPoseAt(poseTime, reaction.coachId, reaction.variation)
           : coachPoseAt(reaction.poseKind, poseTime, reaction.coachId, reaction.variation + phrase));
+    // Longer answers chain several short gestures. Keep eye contact through
+    // alternate phrases instead of blinking on every sentence fragment.
+    if (phrase % 2 && !poseOverride) pose.blink = 0;
     if (reaction.voiceControlled) {
       const voice = currentVoice(reaction.image);
       let mouth = 0;

@@ -1,5 +1,7 @@
 import { EVIL_COACH, EVIL_VOICE } from './coach-evil-personality.js';
 import { BABY_COACH, BABY_VOICE } from './coach-baby-personality.js';
+import { MEIMEI_COACH, MEIMEI_VOICE } from './coach-meimei-personality.js';
+import { AYEBRUH_COACH, AYEBRUH_VOICE } from './coach-ayebruh-personality.js';
 
 const profile = (value) => Object.freeze({ ...value, traits: Object.freeze(value.traits), suggestions: Object.freeze(value.suggestions) });
 
@@ -10,12 +12,14 @@ export const COACHES = Object.freeze([
   profile({ id: 'paws', name: 'Captain Paws', description: 'An upbeat captain who turns review into small challenges.', traits: ['Energetic', 'Playful'], suggestions: ['Next key moment', 'What should I practice?', 'Show Brilliant, Great and Tricky moves', 'Summarize this game'] }),
   profile({ id: 'mellow', name: 'Mellow Meowl', description: 'A patient companion. No rush, no scolding.', traits: ['Patient', 'Reassuring'], suggestions: ['Summarize this game', 'Explain this position', 'What opening is this?', 'What should I practice?'] }),
   profile({ id: 'scout', name: 'Scout Meowl', description: 'A curious detective: checks, captures, and the next clue.', traits: ['Curious', 'Tactical'], suggestions: ['Explain this position', 'Next key moment', 'What is the material?', 'Show Brilliant, Great and Tricky moves'] }),
+  profile(MEIMEI_COACH),
+  profile(AYEBRUH_COACH),
   profile(EVIL_COACH),
 ]);
 
 export function coachId(value) { return COACHES.some(item => item.id === value) ? value : 'meowl'; }
 
-const EXTRA_VOICES = { evil: EVIL_VOICE, baby: BABY_VOICE };
+const EXTRA_VOICES = { evil: EVIL_VOICE, baby: BABY_VOICE, meimei: MEIMEI_VOICE, ayebruh: AYEBRUH_VOICE };
 
 const LEADS = {
   summary: { meowl: 'Let’s find one useful thing to take into the next game.', owl: 'Review notes', paws: 'Captain’s log. Let’s pick the next training stop.', mellow: 'There’s no need to fix everything at once.', scout: 'Let’s follow the important clues in this game.' },
@@ -38,12 +42,12 @@ const POSITION_LEADS = {
 const pick = (choices, ply = 0) => choices[(Number.isInteger(ply) && ply > 0 ? ply - 1 : 0) % choices.length];
 
 /** Presentation only: facts, ratings and move references are built by the validated review. */
-export function coachResponseText(text, { coach = 'meowl', kind = '', ply = 0, label } = {}) {
+export function coachResponseText(text, { coach = 'meowl', kind = '', topic, ply = 0, label } = {}) {
   coach = coachId(coach);
   const voice = EXTRA_VOICES[coach];
   const lead = kind === 'move' && label ? coachMoveLead(coach, label, ply)
     : kind === 'position' ? pick(voice ? voice.positions : POSITION_LEADS[coach], ply)
-    : voice ? voice.leads[kind] : LEADS[kind]?.[coach];
+    : voice ? voice.leads[topic] || voice.leads[kind] : LEADS[kind]?.[coach];
   if (!lead) return text;
   const paragraphs = text.split('\n\n');
   // Professor keeps a compact note structure; the other coaches speak conversationally.
@@ -54,6 +58,8 @@ export function coachResponseText(text, { coach = 'meowl', kind = '', ply = 0, l
 
 export function coachStudyStep(coach, target = '', hasErrors = true) {
   const place = target ? `the position before ${target}` : 'one close decision in the move list';
+  const voice = EXTRA_VOICES[coachId(coach)];
+  if (voice?.studyStep) return voice.studyStep(place);
   if (coachId(coach) === 'evil') return `Take ${place} back to the lair. Choose a candidate, try to spoil it with a legal reply, then compare the saved line. The evil laugh comes after the evidence.`;
   if (coachId(coach) === 'baby') return `Hop back to ${place}. Pick one candidate, try a legal reply, then compare the saved line. That’s one little lesson for our collection.`;
   return {
@@ -166,12 +172,17 @@ const ORDINARY_TASKS = {
   scout: ['Check the opponent’s forcing replies: checks, captures, and threats.', 'Look for a changed line or an undefended piece, then test the idea legally.', 'Follow the next reply and ask which squares or pieces it affects.', 'Before following the line, list the forcing candidates for the side to move.', 'Inspect both sides of the position; a tempting first move is only the first clue.'],
 };
 
-export function coachMoveTask(coach, { ply = 0, label, ending = false, inCheck = false, promotion = false, capture = false, castle = false, hasLine = false, hasReply = false, alternative = false } = {}) {
+export function coachMoveTask(coach, { ply = 0, label, from, to, ending = false, inCheck = false, promotion = false, capture = false, castle = false, hasLine = false, hasReply = false, alternative = false } = {}) {
   coach = coachId(coach);
   const situation = ending ? 'ending' : label === 'Tricky' ? 'tricky' : inCheck ? 'check' : promotion ? 'promotion' : capture ? 'capture' : castle ? 'castle'
     : label === 'Book' ? 'book' : !hasLine ? 'missing' : !hasReply ? 'short' : label === 'Brilliant' ? 'sacrifice' : alternative ? 'alternative' : '';
   const voice = EXTRA_VOICES[coach];
-  if (voice) return situation ? voice.moveTasks[situation] : pick(voice.ordinaryTasks, ply);
+  if (voice) {
+    const task = situation ? voice.moveTasks[situation] : pick(voice.ordinaryTasks, ply);
+    // A position question can have a line but no played move to point at.
+    if (typeof task === 'function') return from && to ? task({ from, to }) : voice.positionStep;
+    return task;
+  }
   return situation ? MOVE_TASKS[situation][coach] : pick(ORDINARY_TASKS[coach], ply);
 }
 

@@ -11,7 +11,7 @@
 <main data-stage="finding-game" aria-busy="true">
   <header class="summary-heading"><h1 id="summary-title">Finding game</h1><div class="heading-actions"><span id="summary-source"></span><button id="summary-share" class="icon-button" type="button" aria-label="Share summary" title="Share summary" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></svg></button></div></header>
   <p id="summary-players" class="game-players"></p>
-  <p id="summary-game-detail" class="game-detail"></p>
+  <p id="summary-game-detail" class="game-detail" hidden><strong id="summary-result-label"></strong><time id="summary-date"></time></p>
 
   <section id="summary-progress-area" aria-label="Review progress">
     <ol class="review-steps" aria-label="Review stages">
@@ -49,7 +49,7 @@
       </details>
     </section>
     <section id="summary-ratings" class="result-pane" role="tabpanel" aria-labelledby="summary-ratings-tab" tabindex="0" hidden>
-      <div class="counts-heading"><span>Move ratings</span><span>White</span><span></span><span>Black</span></div>
+      <div class="counts-heading"><span>Move ratings</span><span>White</span><span>Black</span></div>
       <div id="summary-counts" class="counts"></div>
     </section>
     <p id="summary-engine" class="engine-caption"></p>

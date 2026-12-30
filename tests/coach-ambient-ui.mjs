@@ -23,7 +23,7 @@ window.motionProbe=[];
 window.fixture={
  reset(){motion?.dispose();enabled=true;visible=true;hidden=false;playing=false;mouth=0;image.style.display='';if(!image.isConnected)document.querySelector('main').append(image);window.motionProbe=[];motion=createCoachMotion({isEnabled:()=>enabled,isVisible:()=>visible});},
  idle(coachId='meowl'){return motion.setIdle(image,{coachId});},
- react(kind='talk',coachId='meowl'){return motion.react(image,{kind,coachId});},
+ react(kind='talk',coachId='meowl',durationMs){return motion.react(image,{kind,coachId,durationMs});},
  voice(durationMs=3200,coachId='meowl'){playing=true;return motion.setVoice(image,{coachId,durationMs,getMouth:()=>{if(mouth==='throw')throw Error('stopped');return mouth==='nan'?NaN:mouth;},isPlaying:()=>playing});},
  audio(value,active=true){mouth=value;playing=active;},
  stop(options){motion.stop(options);},dispose(){motion.dispose();},
@@ -67,7 +67,7 @@ try {
     assert.deepEqual(await state(), { reaction: null, variation: null, canvas: 0, pending: 0, frames: (await state()).frames, decorations: 0 });
   };
   const baselineCatalog = await page.evaluate(() => fixture.catalog());
-  assert.equal(baselineCatalog.durationKinds.length, 11); assert.equal(baselineCatalog.idleCount, 40);
+  assert.equal(baselineCatalog.durationKinds.length, 12); assert.equal(baselineCatalog.idleCount, 40);
   assert(!baselineCatalog.durationKinds.includes('ambient'));
 
   await reset(); const registeredAt = await page.evaluate(() => { fixture.idle(); return performance.now(); });
@@ -132,7 +132,16 @@ try {
   await page.evaluate(() => fixture.stop({settle:true}));
   assert.equal((await state()).canvas, 1, 'A stopped face event keeps the existing finite settle.');
   await page.clock.runFor(240); await quiet();
-  for (const coachId of ['owl', 'paws', 'mellow', 'scout', 'evil']) {
+  await reset(); await page.evaluate(() => fixture.react('talk','meowl',5000));
+  await page.clock.runFor(5200); await quiet();
+  const phrases = await page.evaluate(() => {
+    const start = motionProbe[0].at;
+    return Array.from({length:4}, (_,i) => motionProbe.filter(frame => Math.floor((frame.at-start)/1250) === i)
+      .map(frame => frame.pose));
+  });
+  assert.deepEqual(phrases.map(poses => poses.some(pose => pose.blink === 1)), [true,false,true,false]);
+  assert(phrases.every(poses => poses.some(pose => pose.mouth > .5)), 'Eye contact preserves every spoken phrase.');
+  for (const coachId of ['owl', 'paws', 'mellow', 'scout', 'evil', 'baby', 'meimei', 'ayebruh']) {
     // Each coach now loads on selection. Let the real SVG decode finish before
     // advancing a synthetic four seconds in the idle-cadence checks below.
     await reset(); await page.evaluate(id => fixture.react('talk',id), coachId);
@@ -183,6 +192,12 @@ try {
   await page.evaluate(() => fixture.audio(0,false)); await page.clock.runFor(900); await quiet();
   await page.clock.runFor(2750);
   assert.equal((await state()).reaction, 'ambient', 'A short recording during a face event must restore the full idle schedule.');
+
+  // A busy browser can advance wall time faster than its audio clock.
+  await reset(); await page.evaluate(() => {fixture.audio(.65);fixture.voice(300);});
+  await page.clock.runFor(750);
+  assert.equal(await page.evaluate(() => motionProbe.at(-1).pose.mouth), .65, 'Audio is still playing despite elapsed wall time.');
+  await page.evaluate(() => fixture.audio(0,false)); await page.clock.runFor(80); await quiet();
 
   await reset(); await page.evaluate(() => {fixture.audio(.4);fixture.voice(1e9);});
   await page.clock.runFor(15100); await quiet();

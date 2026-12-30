@@ -32,7 +32,7 @@ function ratedHeading(element, text, rating, notation, prefix = '') {
 }
 function portrait(coachId, className, size) {
   const image = node('img', className);
-  image.src = coachPortraitUrl(coachId);
+  image.src = coachPortraitUrl(coachId, className === 'coach-choice-portrait');
   image.width = size; image.height = size; image.alt = ''; image.draggable = false;
   return image;
 }
@@ -64,7 +64,7 @@ function actionIcon(name) {
   return svg;
 }
 
-const COACH_SHORT_NAMES = { meowl: 'Meowl', baby: 'Baby Meowl', owl: 'Professor', paws: 'Captain', mellow: 'Mellow', scout: 'Scout', evil: 'Evil Meowl' };
+const COACH_SHORT_NAMES = { meowl: 'Meowl', baby: 'Baby Meowl', owl: 'Professor', paws: 'Captain', mellow: 'Mellow', scout: 'Scout', meimei: 'Mei Mei', evil: 'Evil Meowl' };
 const ANIMATION_KINDS = [['signature','Signature action'],['greeting','Hello'],['talk','Talking'],['think','Thinking'],['curious','Looking closer'],['brilliant','Brilliant'],['great','Great'],['tricky','Tricky'],['celebrate','Best'],['approve','Good move'],['encourage','Encouragement'],['idle','While waiting']];
 const QUESTION_LABELS = {
   'Summarize this game': ['Game recap', 'recap'],
@@ -170,7 +170,7 @@ export function createCoachView(root, { onNavigate, onOpen, moveReactionTarget =
     if (!move || (focus !== 'both' && focus !== move.color)) return 'talk';
     if (move.label === 'Brilliant') return 'brilliant';
     if (move.label === 'Great') return 'great';
-    if (move.label === 'Tricky') return 'curious';
+    if (move.label === 'Tricky') return 'tricky';
     if (move.label === 'Best') return 'celebrate';
     if (['Inaccuracy', 'Mistake', 'Miss', 'Blunder'].includes(move.label)) return 'encourage';
     if (['Excellent', 'Good', 'Book'].includes(move.label)) return 'approve';
@@ -650,7 +650,7 @@ export function createCoachView(root, { onNavigate, onOpen, moveReactionTarget =
     soundProfile.textContent = getCoachSoundProfile(coach.id).description;
     soundPreview.setAttribute('aria-label', `Preview ${coach.name}'s voice at this volume`);
     for (const [kind, label] of ANIMATION_KINDS) {
-      const names = COACH_ANIMATION_LABELS[kind === 'tricky' ? 'curious' : kind]?.[coach.id] || [label];
+      const names = COACH_ANIMATION_LABELS[kind]?.[coach.id] || [label];
       const option = animationChoice.querySelector(`[value="${kind}"]`);
       option.textContent = kind === 'signature' ? names[0] : kind === 'idle' ? `${label} · ${names.length} actions` : `${label} · ${names[0]}`;
       option.title = kind === 'idle' ? `${names.length} shuffled idle actions. Play again to see another.` : names.join(' · ');
@@ -894,9 +894,8 @@ export function createCoachView(root, { onNavigate, onOpen, moveReactionTarget =
     stopReactions({ settle: true });
     const bounds = avatar.getBoundingClientRect();
     if (bounds.top < 0 || bounds.bottom > innerHeight) avatar.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    const choice = animationChoice.value;
-    const kind = choice === 'tricky' ? 'curious' : choice;
-    const grade = { brilliant: 'Brilliant', great: 'Great', tricky: 'Tricky', celebrate: 'Best', approve: 'Good' }[choice];
+    const kind = animationChoice.value;
+    const grade = { brilliant: 'Brilliant', great: 'Great', tricky: 'Tricky', celebrate: 'Best', approve: 'Good' }[kind];
     motion.react(avatar, { kind, grade, coachId: selected.coach, durationMs: kind === 'talk' ? 3000 : undefined,
       waitForVoice: kind !== 'idle' && selected.sounds && selected.volume > 0 });
     if (kind !== 'idle') playSound(kind, [avatar]);

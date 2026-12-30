@@ -1,6 +1,20 @@
 import { animateCoachFace } from './coach-face-motion.js';
+import { performMeiMeiPlay } from './coach-meimei-motion.js';
+import { performAyeBruhPlay } from './coach-ayebruh-motion.js';
 
 const ENTRIES = {
+  ayebruh: [
+    ['startle', 'Who tapped me?', 'Hey! I was winning that staring contest.', 'greeting'],
+    ['scritches', 'Chin scratches', 'Okay, that buys you five more seconds.', 'approve'],
+    ['dot', 'Catch the dot', 'I got it. Why is it on the ceiling now?', 'curious'],
+    ['boop', 'Return the boop', 'That’s one boop each. We’re square.', 'approve'],
+  ],
+  meimei: [
+    ['scritches', 'Cheek rub', 'A little to the left. Yes, there.', 'approve'],
+    ['biscuits', 'Make biscuits', 'That square was lumpy. I fixed it.', 'greeting'],
+    ['chase', 'Catch the cursor', 'Hold still. I almost had you.', 'curious'],
+    ['tap', 'Return the tap', 'One tap each. We’re even.', 'approve'],
+  ],
   meowl: [
     ['scritches', 'Head scritches', 'Oh. That is a very good spot.', 'approve'],
     ['boop', 'Nose boop', 'Boop received. Returning one wing tap.', 'greeting'],
@@ -98,7 +112,11 @@ export function coachPlayPoseAt(elapsed, coachId = 'meowl', variant = 0) {
     pulse(`${side}Step`, height, start, peak, end); pulse(`${side}Foot`, side === 'left' ? -.1 : .1, start, peak, end);
   };
   const first = action.variant === 0;
-  if (first) {
+  if (coach === 'ayebruh') {
+    performAyeBruhPlay({ set, pulse, hold }, action.variant);
+  } else if (coach === 'meimei') {
+    performMeiMeiPlay({ set, pulse, hold }, action.variant);
+  } else if (first) {
     const lean = { meowl: .075, baby: .045, owl: -.04, paws: .055, mellow: .07, scout: -.065, evil: -.045 }[coach];
     set('headTilt', [[.08, 0], [.28, lean], [.47, lean * .55], [.65, lean], [.91, 0]]);
     set('headNod', [[.12, 0], [.31, -3], [.5, -1], [.67, -2], [.91, 0]]);
@@ -221,7 +239,7 @@ export function coachPlayPoseAt(elapsed, coachId = 'meowl', variant = 0) {
       step('right', .55, .72, .88, 9);
     }
   }
-  if (!(pose.feather > 0)) pose.featherY = 0;
+  if (coach !== 'meimei' && coach !== 'ayebruh' && !(pose.feather > 0)) pose.featherY = 0;
   const result = animateCoachFace('play', pose, t, coach, action.variant, action.durationMs);
   // Preserve intentional relaxed eyes during scritches/peekaboo/stretching.
   result.blink = Math.max(result.blink, pose.blink);

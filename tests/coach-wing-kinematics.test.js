@@ -18,18 +18,30 @@ test('the rigid wing geometry has the source artwork endpoints and keeps neutral
     assert(Object.isFrozen(COACH_WING_GEOMETRY[side]));
     nearPoint(coachWingTip({},side),COACH_WING_GEOMETRY[side].tip,`${side} resting wingtip`);
   }
+  nearPoint(coachWingTip({},'left','meowl'),[489,992],'Folded left primary');
+  nearPoint(coachWingTip({},'right','meowl'),[763,992],'Folded right primary');
   for(const coach of coaches){
     const neutral=resolveCoachWingPose({},coach);
     assert(Object.values(neutral).every(value=>value===0));
-    nearPoint(coachWingTip(neutral),[442,955],'Left wing at rest');
-    nearPoint(coachWingTip(neutral,'right'),[844,962],'Right wing at rest');
+    nearPoint(coachWingTip(neutral),[454,955],'Left wing at rest');
+    nearPoint(coachWingTip(neutral,'right'),[832,962],'Right wing at rest');
+  }
+});
+
+test('standing Meowl mirrors wing reach through a lift and inward fold',()=>{
+  for(const wing of [0,.15,.6,1.2,1.35])for(const elbow of [-.7,0,.55,1.1,1.6]){
+    const pose=resolveCoachWingPose({wing,leftElbow:elbow,rightElbow:elbow},'meowl');
+    const [lx,ly]=coachWingTip(pose,'left','meowl');
+    const [rx,ry]=coachWingTip(pose,'right','meowl');
+    near(626-lx,rx-626,'Equal reach from the center of the chest');
+    near(ly,ry,'Equal feather heights');
   }
 });
 
 test('held contact uses opaque feather interiors without shortening the original wings',()=>{
   assert(Object.isFrozen(COACH_WING_GRIP_POINTS));
-  nearPoint(COACH_WING_GRIP_POINTS.left,[450,925],'Left painted grip');
-  nearPoint(COACH_WING_GRIP_POINTS.right,[838,932],'Right painted grip');
+  nearPoint(COACH_WING_GRIP_POINTS.left,[462,925],'Left painted grip');
+  nearPoint(COACH_WING_GRIP_POINTS.right,[826,932],'Right painted grip');
   for(const side of ['left','right']){
     assert(Object.isFrozen(COACH_WING_GRIP_POINTS[side]));
     nearPoint(coachWingGrip({},side),COACH_WING_GRIP_POINTS[side],`${side} resting grip`);
@@ -166,25 +178,32 @@ test('mug carry handles hidden props and extreme lift requests without changing 
 });
 
 test('purposeful free gestures are preserved and strong folds soften without tip collisions',()=>{
-  for(const side of ['left','right'])for(const bend of [-.9,-.7,0,.7,.8,1.1]){
-    const pose=resolveCoachWingPose({[`${side}Wing`]:.2,[`${side}Elbow`]:bend});
+  for(const coach of coaches)for(const side of ['left','right'])for(const bend of [-.9,-.7,0,.7,.8,1.1]){
+    const raw={[`${side}Wing`]:.2,[`${side}Elbow`]:bend};
+    const pose=resolveCoachWingPose(raw,coach);
     near(pose[`${side}Elbow`],bend,'Ordinary elbow gesture');
-    near(pose[`${side}Wing`],.2,'Ordinary shoulder gesture');
+    if(coach==='meowl' && bend===1.1) {
+      // This tuck would bring the folded tips too close together.
+      assert(Math.abs(coachWingTip(raw,side,coach)[0]-626)<26);
+      assert(pose[`${side}Wing`]>.2 && pose[`${side}Wing`]<.32);
+    } else near(pose[`${side}Wing`],.2,'Ordinary shoulder gesture');
   }
-  let last=-Infinity;
-  for(let tick=0;tick<=220;tick++){
-    const bend=tick/100,pose=resolveCoachWingPose({leftElbow:bend,rightElbow:bend});
-    assert(pose.leftElbow>=last,'Stronger requests still produce distinct stronger bends.');last=pose.leftElbow;
-    assert(pose.leftElbow<1.6&&pose.rightElbow<1.6);
-    assert(coachWingTip(pose)[0]<=600.00001&&coachWingTip(pose,'right')[0]>=651.99999);
-    assert.equal(pose.leftGrip,0);assert.equal(pose.rightGrip,0);
+  for(const coach of coaches){
+    let last=-Infinity;
+    for(let tick=0;tick<=220;tick++){
+      const bend=tick/100,pose=resolveCoachWingPose({leftElbow:bend,rightElbow:bend},coach);
+      assert(pose.leftElbow>=last,'Stronger requests still produce distinct stronger bends.');last=pose.leftElbow;
+      assert(pose.leftElbow<1.6&&pose.rightElbow<1.6);
+      assert(coachWingTip(pose,'left',coach)[0]<=600.00001&&coachWingTip(pose,'right',coach)[0]>=651.99999);
+      assert.equal(pose.leftGrip,0);assert.equal(pose.rightGrip,0);
+    }
   }
 });
 
 test('lens and pennant get a visible feather grip without changing their authored joints',()=>{
   for(const[coach,prop,side]of[['scout','magnifier','right'],['paws','pennant','left']])for(const amount of [0,.05,.2,.5,.8,1]){
     const source={leftWing:.4,rightWing:.7,leftElbow:.8,rightElbow:.9,[prop]:amount};
-    const free=resolveCoachWingPose(source,'meowl'),held=resolveCoachWingPose(source,coach);
+    const free=resolveCoachWingPose({...source,[prop]:0},coach),held=resolveCoachWingPose(source,coach);
     assert.equal(held[`${side}Grip`],amount);
     assert.equal(held[`${side==='left'?'right':'left'}Grip`],0);
     for(const key of ['leftWing','rightWing','leftElbow','rightElbow'])near(held[key],free[key],`${prop} preserves ${key}`);
@@ -220,7 +239,7 @@ test('all authored reactions remain finite, bounded, neutral at the ends, and se
         assert(Number.isFinite(pose[`${side}Elbow`])&&Math.abs(pose[`${side}Elbow`])<=2.2);
         assert(pose[`${side}Grip`]>=0&&pose[`${side}Grip`]<=1);
       }
-      assert(coachWingTip(pose)[0]+30<coachWingTip(pose,'right')[0],`${kind}/${coach}/${take} does not cross feather tips.`);
+      assert(coachWingTip(pose,'left',coach)[0]+30<coachWingTip(pose,'right',coach)[0],`${kind}/${coach}/${take} does not cross feather tips.`);
       if(tick===0||tick===100)assert(Object.values(pose).every(value=>value===0));
     }
   }

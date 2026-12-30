@@ -83,7 +83,15 @@ The cat likeness behind the Meowl meme is **Melonpi Cat (瓜皮 / Guapi)**. Cred
 - Cat/photo account: [Melonpi Cat — 瓜皮的id酱](https://weibo.com/melonpi).
 - Original Meowl post: [zhumaokele’s cat/owl images on Weibo, April 28, 2013](https://weibo.com/1505044005/zuePUyE2D), documented in [Know Your Meme’s Meowl history](https://knowyourmeme.com/memes/meowl).
 
-The MeowlChess icon is a chess-themed adaptation of Meowl, featuring Melonpi Cat. The seven 2D coach characters in `extension/icons/coaches/` also adapt the Meowl character, with cat-likeness credit to **Melonpi Cat (瓜皮 / Guapi)** and the photo account linked above. The app-icon artwork is stored in `extension/icons/logo.png`; the browser icons are resized copies. Coach SVGs combine the original coach drawings with editable costume and facial-feature layers; `scripts/build-coach-outfits.mjs` reproduces these assets. MeowlChess does not claim authorship or ownership of Melonpi’s photographs or the underlying Meowl meme. These credits do not grant a license to the underlying third-party artwork.
+The MeowlChess icon is a chess-themed adaptation of Meowl, featuring Melonpi Cat. The seven Meowl coaches in `extension/icons/coaches/` also adapt the Meowl character, with cat-likeness credit to **Melonpi Cat (瓜皮 / Guapi)** and the photo account linked above. The app-icon artwork is stored in `extension/icons/logo.png`; the browser icons are resized copies. Each animated Meowl uses separate vector layers for the head, ears, face, clothes, torso, wings and feet. Run `node scripts/build-coach-outfits.mjs` to generate the matching SVG portraits. MeowlChess does not claim authorship or ownership of Melonpi’s photographs or the underlying Meowl meme. These credits do not grant a license to the underlying third-party artwork.
+
+## Chíp
+
+Chíp’s appearance and calling pose take inspiration from the cat featured on [Chíp tồ (@chiptodayhihi on TikTok)](https://www.tiktok.com/@chiptodayhihi). MeowlChess draws Chíp locally from original vector paths. Run `node scripts/build-ayebruh-portrait.mjs` to regenerate the picker and resting portraits. The optional sounds use the cat recordings credited below.
+
+## Mei Mei
+
+The separate cat coach is inspired by **[Mei Mei (@toletole_meimei)](https://meimeicat.com/)**. Her family’s photos were visual references for the tabby markings, swept-back ears and short tail. The illustration shares Meowl’s animated eyes and mouth. Run `node scripts/build-meimei-portrait.mjs` to regenerate the static portrait. The optional voice uses the recordings credited below. The family’s photos and recordings are not included.
 
 ## Recorded coach meows
 

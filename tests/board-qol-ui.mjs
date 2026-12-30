@@ -106,7 +106,8 @@ try {
     await settings(true);
     await page.locator('#board-size').focus(); await page.keyboard.press('Home');
     for (let size = 320; size < value; size += 40) await page.keyboard.press('ArrowRight');
-    await poll(async () => (await worker.evaluate(async () => (await chrome.storage.local.get('reviewSettings')).reviewSettings)).boardSize === value, `stored board size ${value}`);
+    // The first asynchronous save may still be creating reviewSettings.
+    await poll(async () => (await worker.evaluate(async () => (await chrome.storage.local.get('reviewSettings')).reviewSettings))?.boardSize === value, `stored board size ${value}`);
   };
   const etaCleared = async (surface, selector) => {
     assert.equal(await surface.locator(selector).isVisible(), false, `${selector} is hidden.`);

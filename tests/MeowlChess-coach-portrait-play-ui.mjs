@@ -107,13 +107,29 @@ try {
   await companion.waitFor({state:'visible'});
   await page.waitForFunction(()=>!document.querySelector('.coach-companion-choice option[value="evil"]').disabled);
   assert.match(await button.getAttribute('aria-label'),/^Play with Meowl$/);
-  stage='all seven coaches and repeated clicks';
-  const coachIds=['meowl','baby','owl','paws','mellow','scout','evil'], replies=[];
+  stage='all nine coaches and repeated clicks';
+  const coachIds=['meowl','baby','owl','paws','mellow','scout','meimei','ayebruh','evil'], replies=[];
   await mkdir(join(root,'test-results'),{recursive:true});
   for(const coach of coachIds){
     await page.locator('.coach-companion-choice').selectOption(coach);
     await page.waitForFunction(coach=>document.querySelector('#coach-root').dataset.coach===coach,coach);
     await button.click();await reaction.waitFor({state:'visible'});await painted();
+    if(coach==='ayebruh') {
+      // Even with audio disabled, the initial tap should show the signature call.
+      await page.waitForFunction(()=>{
+        const canvas=document.querySelector('#coach-companion .coach-reaction-puppet');
+        if(!canvas || Number(canvas.dataset.frame)<74) return false;
+        // Measure the open jaw below the nose in the cat's 400-unit viewBox.
+        // A closed lip or a dark outline alone must not trigger this check.
+        const scale=canvas.width/400;
+        const pixels=canvas.getContext('2d').getImageData(256*scale,151*scale,51*scale,51*scale).data;
+        let darkArea=0;
+        for(let i=0;i<pixels.length;i+=4) {
+          if(pixels[i]<52 && pixels[i+1]<37 && pixels[i+2]<45 && pixels[i+3]>220) darkArea++;
+        }
+        return darkArea>300*scale*scale;
+      },null,{timeout:4000});
+    }
     await companion.screenshot({path:join(root,'test-results',`MeowlChess-portrait-play-${coach}.png`)});
     if(coach==='meowl')await page.screenshot({path:join(root,'test-results','MeowlChess-portrait-play-desktop.png'),fullPage:true});
     const first=await status.innerText();assert(first.length>5,coach+' has a playful reply');
@@ -201,7 +217,7 @@ try {
   await page.evaluate(()=>fixture.dispose());
   assert.equal(await page.locator('canvas').count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-  console.log('PASS: seven playful personalities, varied taps, sound/animation preferences, keyboard/touch, tip priority, lifecycle cleanup, and standalone portrait play.');
+  console.log('PASS: nine playful personalities, varied taps, sound/animation preferences, keyboard/touch, tip priority, lifecycle cleanup, and standalone portrait play.');
 } catch(error) {
   error.message=`${stage}: ${error.message}`;
   throw error;

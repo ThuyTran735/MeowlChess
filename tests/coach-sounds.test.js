@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCoachSounds } from '../extension/lib/coach-sounds.js';
+import { COACHES } from '../extension/lib/coach-personalities.js';
 import { COACH_MEOW_CLIPS } from '../extension/lib/coach-audio-clips.js';
 import { COACH_SOUND_PROFILES, coachSoundBank, coachSoundKind, getCoachSoundProfile } from '../extension/lib/coach-sound-profiles.js';
 
@@ -100,10 +101,10 @@ test('Baby favors varied real chirps and purr-chirps at the original pitch and s
   f.sounds.dispose();
 });
 
-test('all seven coaches have distinct immutable recording banks with gentle alternatives to celebrations', () => {
+test('all coaches have distinct immutable recording banks with gentle alternatives to celebrations', () => {
   const voices = new Set(), descriptions = new Set();
   const supported = ['talk','greeting','curious','encourage','approve','great','celebrate','brilliant'];
-  assert.equal(Object.keys(COACH_SOUND_PROFILES).length,7);
+  assert.deepEqual(Object.keys(COACH_SOUND_PROFILES).sort(), COACHES.map(coach => coach.id).sort());
   for (const [coach, profile] of Object.entries(COACH_SOUND_PROFILES)) {
     assert(Object.isFrozen(profile));assert(Object.isFrozen(profile.banks));assert(Object.isFrozen(profile.sounds));
     assert.equal(getCoachSoundProfile(coach),profile);descriptions.add(profile.description);
@@ -119,7 +120,7 @@ test('all seven coaches have distinct immutable recording banks with gentle alte
     }
     assert.notDeepEqual(coachSoundBank(COACH_MEOW_CLIPS,coach,'encourage').map(clip=>clip.id),coachSoundBank(COACH_MEOW_CLIPS,coach,'brilliant').map(clip=>clip.id));
   }
-  assert.equal(voices.size,7);assert.equal(descriptions.size,7);
+  assert.equal(voices.size,COACHES.length);assert.equal(descriptions.size,COACHES.length);
   assert.equal(getCoachSoundProfile('__proto__'),COACH_SOUND_PROFILES.meowl);
 });
 
@@ -166,9 +167,9 @@ test('Baby prefers genuine kitten calls and Mellow prefers real purring without 
   assert(coachSoundBank(partial,'baby','talk').length>=3);assert(coachSoundBank(partial,'mellow','talk').length>=2);
 });
 
-test('idle never allocates or plays audio, even when sound is enabled for Evil', async () => {
+test('idle never allocates or plays audio for any coach, even with sound enabled', async () => {
   const f=fixture();
-  for(const coach of ['evil','meowl','owl','paws','mellow','scout','baby'])assert.equal(await f.sounds.play({coach,kind:'idle'}),false);
+  for(const coach of Object.keys(COACH_SOUND_PROFILES))assert.equal(await f.sounds.play({coach,kind:'idle'}),false);
   assert.equal(f.creations,0);assert.equal(f.fetches.length,0);assert.equal(f.sources.length,0);
   f.sounds.dispose();
 });
@@ -177,7 +178,7 @@ test('all kinds and coaches shuffle the recordings without consecutive repeats',
   let seed = 123;
   const f = fixture({ random: () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) });
   let last;
-  for (const coach of ['meowl', 'owl', 'paws', 'mellow', 'scout', 'evil', 'baby']) {
+  for (const coach of Object.keys(COACH_SOUND_PROFILES)) {
     for (const kind of kinds) {
       for (let cycle = 0; cycle < 3; cycle++) {
         const heard = new Set();

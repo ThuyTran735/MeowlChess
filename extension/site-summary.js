@@ -138,6 +138,7 @@ observer.observe(document.querySelector('footer'));
 function status(message = '', error = false) {
   $('summary-status').textContent = message;
   $('summary-status').classList.toggle('error', error);
+  $('summary-status').classList.toggle('saved', Boolean(savedId && !stopped && !disposed && !error && message && message !== RECONNECTING_MESSAGE));
   if (error && parentOrigin) { $('summary-retry').hidden = false; $('summary-open-review').hidden = true; $('summary-coach').hidden = true; }
   $('summary-refresh').hidden = !parentOrigin || !/expired|extension context invalidated|reload this page/i.test(message);
 }
@@ -231,10 +232,16 @@ function validatePayload(value, configuredUsername) {
 }
 function showGame(game, parsed) {
   $('summary-source').textContent = payload.kind === 'bot' ? 'Chess.com · bot game' : source === 'chesscom' ? 'Chess.com' : 'Lichess';
+  $('summary-source').title = $('summary-source').textContent;
   $('summary-players').textContent = `${game.white.username} vs ${game.black.username}`; $('summary-players').title = $('summary-players').textContent;
   const result = parsed.result === '1/2-1/2' ? '½–½' : parsed.result.replace('-', '–');
-  const date = new Date(game.end_time * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  $('summary-game-detail').textContent = `${result} · ${date}`;
+  const outcome = parsed.result === '1/2-1/2' ? 'Draw' : parsed.result === '1-0' ? 'White won' : 'Black won';
+  $('summary-result-label').textContent = `${outcome} · ${result}`;
+  const date = new Date(game.end_time * 1000);
+  $('summary-date').dateTime = date.toISOString();
+  $('summary-date').textContent = date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  $('summary-date').title = date.toLocaleString();
+  $('summary-game-detail').hidden = false;
 }
 function renderPerformance(result) {
   const ratings = estimateGameRatings(result);
@@ -311,7 +318,8 @@ function renderSummary(result, analysis, reused = false) {
     const icon = document.createElement('img'); icon.src = `move-icons/${label.toLowerCase()}.svg`; icon.alt = ''; icon.draggable = false;
     white.classList.toggle('zero', !result.summary.w.counts[label]);
     black.classList.toggle('zero', !result.summary.b.counts[label]);
-    row.append(name, white, icon, black); $('summary-counts').append(row);
+    name.prepend(icon);
+    row.append(name, white, black); $('summary-counts').append(row);
   }
   $('summary-engine').textContent = `${analysis.engineName} · ${analysis.moveTimeMs / 1000}s per position${analysis.smartAnalysis ? ' · key mistakes rechecked' : ''}${analysis.highlightAnalysis === false ? ' · highlight rechecks off' : ''}${reused ? ' · saved review' : ''}`;
   const duration = formatReviewDuration(result.analysis?.durationMs);

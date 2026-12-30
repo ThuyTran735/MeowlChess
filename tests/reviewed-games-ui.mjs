@@ -64,7 +64,8 @@ try {
   };
   const rawRecord = async (target, operation, value) => target.evaluate(async ({ operation, value }) => {
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('meowlchess-review-library', 1);
+      // Use the existing database version initialized by the extension.
+      const request = indexedDB.open('meowlchess-review-library');
       request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
     });
     try {

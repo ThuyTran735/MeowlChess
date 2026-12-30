@@ -85,8 +85,10 @@ try {
   assert.match(await page.locator('#import-help').textContent(), /ICC/);
   await capture('import-picker-desktop.png');
   await page.locator('#import-games button.import-game[data-index="1"]').click();
+  await page.locator('#library-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#library-dialog').isVisible(), false);
   assert.equal(await page.locator('#game-title').innerText(), 'Import Two vs Second Black');
+  assert.doesNotMatch(await page.locator('#game-subtitle').innerText(), /·\s*$/);
   assert.equal(await page.locator('#move-list .move-button').count(), 2);
   assert.equal(await searchCount(), 0, 'Choosing an imported game must not analyze automatically.');
   assert.equal(await fen(), new Chess().fen());
@@ -134,6 +136,7 @@ try {
   assert.equal(await page.locator('#library-dialog').evaluate(dialog => dialog.open), true);
   assert.equal(await searchCount(), priorSearches);
   await page.locator('#import-games button.import-game[data-index="1"]').click();
+  await page.locator('#library-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#move-list .move-button').count(), 2);
   assert.match(await page.locator('#move-list .move-button').first().innerText(), /d4/);
   assert.match(await page.locator('#move-list .move-button').last().innerText(), /d5/);
@@ -146,6 +149,7 @@ try {
   assert.equal(await page.locator('#library-dialog').evaluate(dialog => dialog.open), true);
   assert.equal(await searchCount(), priorSearches);
   await page.locator('#import-games button.import-game[data-index="0"]').click();
+  await page.locator('#library-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#move-list .move-button').count(), 2);
   assert.match(await page.locator('#move-list .move-button').first().innerText(), /d4/);
   assert.match(await page.locator('#move-list .move-button').last().innerText(), /d5/);

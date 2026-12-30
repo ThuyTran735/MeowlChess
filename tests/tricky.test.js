@@ -66,6 +66,14 @@ test('player rating changes how unusual an idea must be without excluding advanc
     { kind: 'fork', targets: ['d6', 'a5', 'e5'], replySan: 'Rab5' });
 });
 
+test('en passant pawn offers use the capturing pawn’s landing square to check for a recapture', () => {
+  const fen = '6k1/pp3ppp/8/2n5/4p3/8/PP1P1PPP/6K1 w - - 0 1';
+  const offer = (position, rating) => classify(position, 'd4', 'a2a3', 'e4d3', { rating });
+  assert.deepEqual(offer(fen, 1199), { kind: 'sacrifice', targets: ['d4'], replySan: 'exd3' });
+  assert.equal(offer(fen, 1200), null);
+  assert.equal(offer(fen.replace('PP1P1PPP', 'PPPP1PPP'), 1199), null, 'c2 can recapture on d3');
+});
+
 test('an unusually narrow defense requires coherent legal alternative scores in the defender’s direction', () => {
   const move = new Chess(whiteFork).move('d5');
   const before = score(40, 'a2a3'), after = score(10, 'c6e7');

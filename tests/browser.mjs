@@ -39,10 +39,12 @@ try {
   async function selectReviewOption(id, value) {
     await ensureSettingsOpen();
     await page.locator('#' + id).selectOption(value);
+    await ensureSettingsClosed();
   }
   async function setReviewToggle(id, checked) {
     await ensureSettingsOpen();
     await page.locator('#' + id).setChecked(checked);
+    await ensureSettingsClosed();
   }
   async function assertLegalCandidates(color) {
     const fen = (await page.locator('#board').getAttribute('aria-label')).split('FEN: ')[1];
@@ -116,6 +118,7 @@ try {
   // A selected position can be analyzed before a whole-game review.
   await openLibrary(page);
   await page.locator('#demo-button').click();
+  await page.locator('#library-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('.move-button').count(), 4);
   await openEngine(page);
   await page.locator('#quick-position').click();
@@ -143,6 +146,7 @@ try {
   assert.equal(await page.locator('#summary').isVisible(), false);
   await openLibrary(page);
   await page.locator('#demo-button').click();
+  await page.locator('#library-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#board .engine-arrow').count(), 0);
   assert.equal(await page.locator('#engine-lines .engine-line').count(), 0);
 
@@ -177,6 +181,9 @@ try {
   assert.equal(await page.locator('.engine-panel').isVisible(), true);
   const tabPosition = await page.locator('#position-label').innerText();
   await page.locator('#moves-tab').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#coach-tab').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#coach-tab').evaluate(tab => tab === document.activeElement), true);
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#practice-tab').getAttribute('aria-selected'), 'true');
   assert.equal(await page.locator('#practice-tab').evaluate(tab => tab === document.activeElement), true);
@@ -382,7 +389,7 @@ try {
   await openLibrary(page);
   await page.locator('#username').fill('alice');
   await page.locator('#load-button').click();
-  await page.waitForFunction(() => document.querySelectorAll('#games .game-card').length === 1);
+  await page.waitForFunction(() => document.querySelectorAll('#games .game-card').length === 1 && !document.querySelector('#library-dialog').open);
   assert.equal(await page.locator('#board .engine-arrow').count(), 0);
   assert.equal(await page.locator('#engine-lines .engine-line').count(), 0);
   await selectReviewOption('depth', '500');
@@ -434,7 +441,7 @@ try {
   assert.match(await page.locator('#error').innerText(), /find|username/i);
   assert.deepEqual(errors, []);
   assert(requests.every(url => /\/games\/(?:archives|\d{4}\/\d{2})$/.test(url)));
-  console.log('Browser checks passed: local Stockfish/Lozza, exact artwork, Fast/Quick searches, PGN/Lichess completion guards, motion preferences, settings, three review tabs, hover arrows and variations, compact board layout, review options, MultiPV, arrow geometry/flip/toggles/terminal reset, selected-position review/cancel, autoplay, archive guards, and responsive layouts.');
+  console.log('Browser checks passed: local Stockfish/Lozza, exact artwork, Fast/Quick searches, PGN/Lichess completion guards, motion preferences, settings, four review tabs, hover arrows and variations, compact board layout, review options, MultiPV, arrow geometry/flip/toggles/terminal reset, selected-position review/cancel, autoplay, archive guards, and responsive layouts.');
 } catch (error) {
   console.error(error);
   for (const page of context?.pages() || []) {

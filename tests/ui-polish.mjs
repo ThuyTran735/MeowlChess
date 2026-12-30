@@ -53,6 +53,10 @@ try {
     return { chosen, expected };
   };
   await page.goto(`chrome-extension://${new URL(worker.url()).hostname}/review.html`);
+  await closeLibrary(page);
+  assert(await page.locator('#choose-game').isVisible());
+  await page.locator('#choose-game').click();
+  assert(await page.locator('#library-dialog').isVisible());
   await openImport(page); await page.locator('#pgn-text').fill(pgn); await page.locator('#import-button').click();
   await closeLibrary(page);
   await page.locator('#review-settings > summary').click();
@@ -109,6 +113,28 @@ try {
   console.log('PASS: graph hover/focus previews without navigation, graph activation, keyboard tabs, reduced motion');
 
   stage = 'responsive layout and motion';
+  for (const [width, height] of [[320, 568], [360, 800], [740, 360], [921, 650], [1280, 720], [1600, 900]]) {
+    await page.setViewportSize({ width, height });
+    await noOverflow(`Summary at ${width}px`);
+    const issues = await page.evaluate(() => {
+      const failures = [];
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const board = rect('#board'), review = rect('.insights-column'), coach = rect('#coach-companion');
+      const overlaps = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      if (overlaps(board, review) || overlaps(board, coach) || overlaps(review, coach)) failures.push('overlapping columns');
+      if (Math.abs(board.width - board.height) > 1) failures.push('board is not square');
+      for (const el of document.querySelectorAll('.score-card, .summary-actions, .review-tabs button, .review-setup, .coach-companion-footer, .board-controls')) {
+        if (el.scrollWidth > el.clientWidth + 1) failures.push(el.id || el.className);
+      }
+      for (const card of document.querySelectorAll('.score-card')) {
+        const score = Number(card.querySelector('.score-value').textContent);
+        const track = card.querySelector('.score-track');
+        if (!track || Math.abs(parseFloat(track.firstChild.style.width) - score) > 0.06) failures.push('score bar');
+      }
+      return failures;
+    });
+    assert.deepEqual(issues, [], `Unexpected layout at ${width}×${height}: ${issues.join(', ')}`);
+  }
   await page.setViewportSize({ width: 375, height: 812 });
   await noOverflow('Mobile summary'); await capture('summary-mobile');
   await chooseRating(); await noOverflow('Mobile rating selection'); await capture('rating-mobile');
@@ -131,6 +157,8 @@ try {
   await openMoves(page); assert.equal(await page.locator('#rating-focus').isVisible(), false);
   assert.equal(await page.locator('.move-button.rating-match').count(), 0);
   await chooseRating(); await openLibrary(page); await page.locator('#demo-button').click();
+  await page.locator('#library-dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#game-title').innerText(), 'White vs Black');
   assert.equal(await page.locator('#rating-focus').isVisible(), false);
   assert.equal(await page.locator('.move-button.rating-match').count(), 0);
   assert.equal(await page.locator('#key-moments-label').innerText(), 'Key moments');
